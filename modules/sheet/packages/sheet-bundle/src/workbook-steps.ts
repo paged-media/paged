@@ -1,0 +1,109 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// A change that moves cells, sheets or objects, as one step of the undo
+// journal (sheet ADR 545). Cell by cell nothing could take it back: the
+// workbook before it is kept as a version, the one after it once it is
+// undone, and a step puts either back. Only a workbook that is a document of
+// its own has such steps: one placed in a document has that document's
+// history, which keeps its versions (sheet ADR 539).
+
+import type { GridSelection } from "../../sheet-host-model/src";
+
+import type { FormatStep } from "./document-memory";
+import type { SheetEngine } from "./engine";
+import type { SheetVersion } from "./engine-objects";
+
+/** Where the person was in the workbook. */
+export interface Place {
+  activeSheet: number | null;
+  gridSelection: GridSelection | null;
+}
+
+export interface WholeBook {
+  name(): string;
+  place(): Place;
+  /** Put a version's workbook in the engine, the person at `place`. Throws
+   *  when it cannot be read. */
+  put(version: SheetVersion, place: Place): void;
+}
+
+/** What changes the workbook as a whole, while it is being made. */
+export interface WholeChange {
+  /** The change is made: its step. */
+  step(): FormatStep;
+  /** It failed halfway: the workbook as it was. */
+  back(): void;
+}
+
+/** Keep the workbook as it is before a change; null for an engine that
+ *  keeps no versions. */
+export function wholeChange(
+  engine: SheetEngine,
+  book: WholeBook,
+): WholeChange | null {
+  if (!engine.versionSave || !engine.versionRestore) return null;
+  const now = () => ({
+    version: engine.versionSave!(book.name()),
+    place: book.place(),
+  });
+  const before = now();
+  return {
+    back: () => book.put(before.version, before.place),
+    step() {
+      let after: ReturnType<typeof now> | null = null;
+      return {
+        get bytes() {
+          return before.version.xlsx.length + (after?.version.xlsx.length ?? 0);
+        },
+        undo() {
+          after ??= now();
+          book.put(before.version, before.place);
+        },
+        redo() {
+          if (after) book.put(after.version, after.place);
+        },
+      };
+    },
+  };
+}
+
+/** A change that has an inverse of its own (a sheet added, a sheet's name),
+ *  which also takes the person back to where they were. */
+export function placedStep(
+  book: Pick<WholeBook, "place"> & { go(place: Place): void },
+  inverse: Pick<FormatStep, "undo" | "redo">,
+): { step(): FormatStep } {
+  const before = book.place();
+  return {
+    step() {
+      let after: Place | null = null;
+      return {
+        undo(engine) {
+          after = book.place();
+          inverse.undo(engine);
+          book.go(before);
+        },
+        redo(engine) {
+          inverse.redo(engine);
+          if (after) book.go(after);
+        },
+      };
+    },
+  };
+}

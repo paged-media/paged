@@ -36,6 +36,11 @@ export interface ObjectBridge {
   readonly host: BundleHost;
   /** Work in that document: the session stays in it until `work` ended. */
   run<T>(work: Promise<T>): Promise<T>;
+  /** In a workbook that is a document of its own: make a change as one step
+   *  of its undo journal (sheet ADR 545). A change that throws halfway
+   *  leaves the workbook as it was. Null for a document's workbook, whose
+   *  writes are versions the document keeps. */
+  readonly ownStep: (<T>(change: (engine: SheetEngine) => T) => T) | null;
   /** The object model's part of what is kept with the document. */
   keep(model: ModelKeeper): void;
   engine(): SheetEngine | null;
@@ -47,6 +52,8 @@ export interface ObjectBridge {
    *  later, or, `stepped`, once the write's commit hands its undo step to
    *  {@link refreshInStep}. */
   afterWrite(regions: readonly CellRegion[] | null, stepped?: boolean): void;
+  /** Tell the listeners what changed: cells, or anything (null). */
+  repaint(regions: readonly CellRegion[] | null): void;
   /** Sheet ADR 534 — whether a write's page refresh can join the write's
    *  undo step (the host's `document.mutate.amend@1`). */
   refreshJoins(): boolean;

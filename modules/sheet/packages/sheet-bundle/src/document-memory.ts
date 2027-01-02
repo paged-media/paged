@@ -35,6 +35,8 @@ export interface FormatStep {
    *  format: the prior input is re-typed first, then the prior style is put
    *  back over whatever that re-typing implied). Default: before them. */
   undoAfterCells?: boolean;
+  /** What a step that keeps whole workbooks holds (workbook-steps.ts). */
+  readonly bytes?: number;
 }
 
 /** One entry of the in-session undo journal. */
