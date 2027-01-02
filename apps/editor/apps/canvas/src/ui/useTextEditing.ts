@@ -163,6 +163,11 @@ export interface TextEditingContext {
    *  the user back on the object level (InDesign: the frame that held
    *  the caret selected, the Selection tool in hand). */
   onLeaveText?: (left: ContentSelection) => void;
+  /** Is there nothing around this text to leave it for? Escape is then not
+   *  the text's. */
+  staysInText?: (at: ContentSelection) => boolean;
+  /** The caret moves with the Mac's keys, not InDesign's. */
+  macCaretKeys?: () => boolean;
 }
 
 /** One key's work, run against the selection the previous key left. */
@@ -483,7 +488,7 @@ export function useTextEditing(ctx: TextEditingContext) {
       // engine's: it knows the characters, the words and the lines.
       // Propagation stops so the page keys (Home and End, on `window` too)
       // do not run as well.
-      const move = caretMoveOf(e);
+      const move = caretMoveOf(e, latest().macCaretKeys?.());
       if (move) {
         e.preventDefault();
         e.stopPropagation();
@@ -628,7 +633,10 @@ export function useTextEditing(ctx: TextEditingContext) {
       id: "paged.textEditing",
       tier: "text",
       isActive: () =>
-        selRef.current !== null && !leavingRef.current && !!latest().client,
+        selRef.current !== null &&
+        !leavingRef.current &&
+        !!latest().client &&
+        !latest().staysInText?.(selRef.current),
       resolve: () => {
         // Set until the queued exit runs, so keys pressed in between (the
         // "v" after Escape) are not typed into the text being left.

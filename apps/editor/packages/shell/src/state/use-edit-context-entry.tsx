@@ -60,6 +60,7 @@ import {
   type EnterPoint,
 } from "./edit-context-stack";
 import { absentOwner, metadataOwners, reportOwnerAbsent } from "./owner-absent";
+import { textIsDocument } from "./documents/document-kind";
 import { useEditorScope } from "./editor-scope";
 import { useRegistries } from "./registries-context";
 import { TEXT_TOOL_ID, useOptionalTool } from "./tool-context";
@@ -218,7 +219,8 @@ export function useEditContextEntry() {
   const scope = useEditorScope();
   const { setElementSelection, setElementGeometry } = useSelection();
   const { enter, active, stack } = useEditContextStack();
-  const { editContexts, objectTypes, commands } = useRegistries();
+  const { editContexts, objectTypes, commands, documentContext } =
+    useRegistries();
 
   // The picture frame's content level (D-05): one per editor, wired to
   // the live client and selection.
@@ -421,6 +423,13 @@ export function useEditContextEntry() {
         }
         return false;
       }
+      // A text that is the document (editor ADR 1267) has its context
+      // everywhere: there is nothing to enter.
+      if (
+        textIsDocument(scope) &&
+        documentContext.get()?.type === resolution.contextType
+      )
+        return false;
       // Editor ADR 282 — "would it enter?" answers here, entering nothing.
       if (dryRun) return true;
 
@@ -451,6 +460,7 @@ export function useEditContextEntry() {
     [
       client,
       commands,
+      documentContext,
       editContexts,
       objectTypes,
       enter,

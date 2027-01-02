@@ -26,6 +26,9 @@
 //   ⌫ ⌦              a character         ⌘⌫ ⌥⌫ …      a word
 //
 // Option with an arrow is leading and tracking (F-34), bound elsewhere.
+//
+// Where the text is the document (Word files), a Mac has the Mac's keys:
+// ⌥← ⌥→ a word, ⌘← ⌘→ the line's ends, ⌥↑ ⌥↓ a paragraph.
 
 import type { CaretDirection } from "@paged-media/client";
 
@@ -67,10 +70,14 @@ const MOVES: Record<string, { plain: CaretMove; chord: CaretMove }> = {
   },
 };
 
-/** The caret move `e` asks for, or null when it asks for none. */
-export function caretMoveOf(e: Keys): CaretMove | null {
+/** The caret move `e` asks for, or null when it asks for none. `mac`: with
+ *  the Mac's keys in place of InDesign's. */
+export function caretMoveOf(e: Keys, mac = false): CaretMove | null {
   const move = Object.hasOwn(MOVES, e.key) ? MOVES[e.key] : null;
   if (!move) return null;
+  if (mac && e.altKey) return move.chord;
+  if (mac && e.metaKey && e.key === "ArrowLeft") return MOVES.Home.plain;
+  if (mac && e.metaKey && e.key === "ArrowRight") return MOVES.End.plain;
   return e.metaKey || e.ctrlKey ? move.chord : move.plain;
 }
 

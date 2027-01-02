@@ -120,7 +120,9 @@ export function applyProfile<
   }
 
   // Host tools: a rail list registers what it names; navigation and
-  // inspection are never taken away (selection is how you get out).
+  // inspection are never taken away (selection is how you get out). Without
+  // a rail there is no tool to choose, and the ones its features turn on by
+  // name are what the pointer does by itself (a word processor types).
   const railRegion = regions["tool-rail"];
   const tools =
     railRegion?.kind === "list"
@@ -130,7 +132,11 @@ export function applyProfile<
             namedIn(railRegion).some((n) => globMatches(n, t.id)),
         )
       : railRegion === null
-        ? source.tools.filter((t) => ALWAYS_IN_PALETTE.includes(t.id))
+        ? source.tools.filter(
+            (t) =>
+              ALWAYS_IN_PALETTE.includes(t.id) ||
+              profile.features[`tool:${t.id}`] === true,
+          )
         : [...source.tools];
 
   // Host menu items: kept by their top-level menu.

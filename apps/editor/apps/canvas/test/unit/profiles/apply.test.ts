@@ -207,6 +207,23 @@ describe("applyProfile", () => {
     );
   });
 
+  test("without a rail, a tool the features turn on by name stays", () => {
+    const { profile } = resolveProfile(
+      {
+        regions: { "tool-rail": null },
+        features: { "tool:paged.tool.*": false, "tool:paged.tool.type": true },
+      },
+      PRESETS,
+    );
+    expect(applyProfile(profile, SOURCE).tools.map((t) => t.id)).toEqual(
+      SOURCE.tools
+        .map((t) => t.id)
+        .filter(
+          (id) => ALWAYS_IN_PALETTE.includes(id) || id === "paged.tool.type",
+        ),
+    );
+  });
+
   test("a bundle list activates in the order it names, all in the boot lane", () => {
     const named = [...SOURCE.bundles].reverse().map((b) => b.id);
     const { profile } = resolveProfile({ bundles: named }, PRESETS);

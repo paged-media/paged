@@ -65,6 +65,7 @@ export {
   historyKindOf,
   holdsItsDocument,
   keepsKindFiles,
+  textIsDocument,
   kindDocumentDirty,
   kindDocumentOf,
   kindDocumentSaved,
