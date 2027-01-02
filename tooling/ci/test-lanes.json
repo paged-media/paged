@@ -183,7 +183,16 @@
       "evidence": "--project=journeys",
       "files": ["apps/editor/apps/canvas/tests/journey/**/*.journey.spec.ts"],
       "except": [
-        "**/{gpu-backend,gpu-reentrancy,snapshot-backends,gpu-device-loss}.journey.spec.ts"
+        "**/{gpu-backend,gpu-reentrancy,snapshot-backends,gpu-device-loss}.journey.spec.ts",
+        "**/worksheet*.journey.spec.ts"
+      ]
+    },
+    {
+      "name": "editor / playwright worksheet (WebGPU)",
+      "workflow": "editor-tests.yml",
+      "evidence": "--project=worksheet",
+      "files": [
+        "apps/editor/apps/canvas/tests/journey/**/worksheet*.journey.spec.ts"
       ]
     },
     {

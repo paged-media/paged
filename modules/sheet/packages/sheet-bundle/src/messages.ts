@@ -781,7 +781,6 @@ export const WORKSHEET = defineMessages("sheet.worksheet", {
     "The browser took the graphics processor away, as after sleep or a driver update. Your workbook and what you were typing are still here.",
   retry: "Try again",
   saveCopy: "Save a copy…",
-  copyName: "Recovered workbook.xlsx",
   copyEntry: "Copy the open entry",
   copyDetails: "Copy technical details",
 });

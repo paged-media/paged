@@ -519,7 +519,6 @@
   "sheet.worksheet.lostHelp": "Der Browser hat den Grafikprozessor weggenommen, zum Beispiel nach dem Ruhezustand oder einem Treiber-Update. Ihre Arbeitsmappe und Ihre offene Eingabe sind noch da.",
   "sheet.worksheet.retry": "Erneut versuchen",
   "sheet.worksheet.saveCopy": "Kopie speichern…",
-  "sheet.worksheet.copyName": "Wiederhergestellte Arbeitsmappe.xlsx",
   "sheet.worksheet.copyEntry": "Offene Eingabe kopieren",
   "sheet.worksheet.copyDetails": "Technische Angaben kopieren",
   "sheet.surface.mode": "Zellen bearbeiten",

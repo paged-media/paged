@@ -501,11 +501,11 @@ function NoDisplay({
             type="button"
             className="pg-outline-button"
             onClick={() => {
-              const bytes = session.saveXlsx();
-              if (bytes)
+              const copy = session.saveWorkbook();
+              if (copy)
                 void host.shell.saveFile({
-                  suggestedName: t(WORKSHEET.copyName),
-                  bytes,
+                  suggestedName: copy.fileName,
+                  bytes: copy.bytes,
                 });
             }}
           >
