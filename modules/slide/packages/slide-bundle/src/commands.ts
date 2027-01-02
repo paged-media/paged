@@ -338,8 +338,8 @@ export function contributeSlideCommands(
         title: t(COMMANDS.newSlide),
         category: CATEGORY,
         when: () => active() !== null,
-        // After the active slide, from its layout (the typed command's
-        // default), as the Slides panel's button makes one.
+        // After the active slide, in the layout the typed command chooses, as
+        // the Slides panel's button makes one.
         handler: typed("newSlide", NEW_SLIDE_COMMAND, (s) => ({
           after: s.pageId,
         })),

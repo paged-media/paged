@@ -20,7 +20,7 @@
 
 use serde_json::{json, Value};
 
-use crate::deck::{deck_label_op, Deck, Slide};
+use crate::deck::{deck_label_op, Deck, Master, Slide};
 use crate::{
     failed, invalid, nothing_to_say, number, one, op, text, unknown, Answer, Args, From, Step,
     Then, Write,
@@ -39,10 +39,23 @@ pub(crate) fn new(from: &From, args: &Args) -> Answer<Write> {
     };
     let layout = match text(args, "layout") {
         Some(layout) => Some(from.master(layout)?.id),
-        None => None,
+        None => match after.and_then(Slide::layout) {
+            Some(before) => following(&from.masters()?, before),
+            None => None,
+        },
     };
     let args = json!({ "afterPageId": after.map(|s| &s.id), "layout": layout });
     Ok(one("insertSlide", args, MADE))
+}
+
+/// The layout of a slide after one of the layout `before`, where it is not
+/// the same: after a title slide the slide master's "Title and Content".
+fn following(all: &[Master], before: &str) -> Option<String> {
+    let typed = |m: &Master, t: &str| paged_deck::text(&m.label, "type") == Some(t);
+    let title = all.iter().find(|m| m.id == before && typed(m, "title"))?;
+    all.iter()
+        .find(|m| m.is_layout && m.based_on == title.based_on && typed(m, "obj"))
+        .map(|m| m.id.clone())
 }
 
 pub(crate) fn duplicate(from: &From, args: &Args) -> Answer<Write> {
@@ -287,4 +300,45 @@ pub(crate) fn delete_show(from: &From, args: &Args) -> Answer<Write> {
     let mut shows = shows_of(&deck);
     shows.remove(show_named(&shows, name)?);
     Ok(write_shows(deck, shows, nothing_to_say()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn master(id: &str, based_on: Option<&str>, kind: &str) -> Master {
+        let label = json!({ "type": kind });
+        Master {
+            id: id.into(),
+            page: String::new(),
+            name: String::new(),
+            is_layout: based_on.is_some(),
+            based_on: based_on.map(str::to_string),
+            label: label.as_object().cloned().unwrap_or_default(),
+            placeholders: Vec::new(),
+            size: [960.0, 540.0],
+            slides: 0,
+        }
+    }
+
+    #[test]
+    fn a_slide_after_a_title_slide_has_a_title_and_content() {
+        let mut all = vec![
+            master("M1", None, ""),
+            master("m1", Some("M1"), "title"),
+            master("m2", Some("M1"), "obj"),
+            master("M2", None, ""),
+            master("m3", Some("M2"), "title"),
+            master("m4", Some("M2"), "twoObj"),
+            master("m5", Some("M2"), "obj"),
+        ];
+        assert_eq!(following(&all, "m1").as_deref(), Some("m2"));
+        assert_eq!(following(&all, "m3").as_deref(), Some("m5"));
+        // After any other the same again, and where the master has none.
+        for same in ["m2", "m4", "m5"] {
+            assert_eq!(following(&all, same), None);
+        }
+        all.truncate(2);
+        assert_eq!(following(&all, "m1"), None);
+    }
 }

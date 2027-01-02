@@ -21,6 +21,8 @@
 // finds all of it again. A template makes an untitled presentation, and a
 // file that is none leaves the open one alone.
 
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "@playwright/test";
 
 import {
@@ -204,11 +206,15 @@ test.describe("journey · a presentation of its own", () => {
     await expect
       .poll(async () => (await deck.texts(1)).title)
       .toBe("House style");
-    await pickNext(page, "house.potx");
+    const exported = page.waitForEvent("download");
     await deck.menu("File", /template…$/);
-    await expect
-      .poll(async () => (await readFromDisk(page, "house.potx"))?.length ?? 0)
-      .toBeGreaterThan(1000);
+    const template = await exported;
+    expect(template.suggestedFilename()).toMatch(/\.potx$/);
+    await writeToDisk(
+      page,
+      "house.potx",
+      new Uint8Array(await readFile(await template.path())),
+    );
     await pickNext(page, "mine.pptx");
     await deck.chord("s");
     await expect(deck.saved()).toHaveText("Saved", { timeout: 20_000 });

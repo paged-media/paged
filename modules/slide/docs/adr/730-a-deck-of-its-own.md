@@ -54,6 +54,10 @@ would have opened as an empty page.
    Slide panel, which leaves the slide's number and *Move to…* to the thumbnails. The full editor keeps the
    layout list with *Change layout* in the Slides panel and the Position section in the Slide panel.
 
+10. **A new slide has the layout of the slide before it; after a title slide it is *Title and Content*.**
+    `slide-model`'s `newSlide` decides it from the layouts' types, for every surface. A layout that is named
+    is taken as named.
+
 ## Consequences
 
 - Notes are in the right dock: the editor has no bottom dock (editor ADR 307).

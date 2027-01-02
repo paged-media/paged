@@ -166,13 +166,23 @@ describe("a deck as the document of an application", () => {
     expect(await kind.startAt!()).toBeNull();
   });
 
-  it("a slide added to a new deck is in the saved file", async () => {
+  it("a slide added to a new deck has a title and content, and is in the saved file", async () => {
+    /** Each slide's layout, in the order of the layouts. */
+    const made = async () => {
+      const { layouts } = (await h.objects.invoke(
+        "media.paged.slide.layouts",
+        {},
+      )) as { layouts: { name: string; slides: number }[] };
+      return layouts.flatMap((l) => Array<string>(l.slides).fill(l.name));
+    };
     await kind.newDocument();
     await h.objects.invoke(NEW_SLIDE_COMMAND, {});
-    expect(await slides()).toHaveLength(2);
+    await h.objects.invoke(NEW_SLIDE_COMMAND, {});
+    const three = ["Title Slide", "Title and Content", "Title and Content"];
+    expect(await made()).toEqual(three);
     const { bytes } = await kind.serialize("pptx");
-    await open("Two.pptx", bytes);
-    expect(await slides()).toHaveLength(2);
+    await open("Three.pptx", bytes);
+    expect(await made()).toEqual(three);
   });
 
   it("Enter on a selected text frame goes into its text", async () => {
