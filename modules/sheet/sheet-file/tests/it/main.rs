@@ -5,6 +5,7 @@
 
 mod dataset_snapshot;
 mod doc_style_map;
+mod fit;
 mod page_binding;
 mod page_doors;
 mod page_drawn;

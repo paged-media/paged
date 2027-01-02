@@ -32,8 +32,7 @@
 //! into `doc.formula_texts`, mark their sheets dirty, and LEND the engine's
 //! model to the writer ([`XlsxDocument::save_model`]) — the engine, its graph,
 //! dirty set and spill ledger are untouched, so the next edit recomputes only
-//! its own cut. (Until 2026-10 the save moved the model out and rebuilt the
-//! engine, marking every formula dirty.)
+//! its own cut.
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -54,6 +53,7 @@ mod docstyles;
 pub mod files;
 mod fill;
 pub mod filter;
+pub mod fit;
 mod format;
 mod objects;
 mod open;

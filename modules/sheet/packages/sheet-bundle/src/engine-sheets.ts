@@ -6,6 +6,37 @@
 // without them stays a valid engine.
 import type { CellChange } from "./engine";
 
+/** A piece of text in one font. */
+export interface FitRun {
+  text: string;
+  fontName: string;
+  fontSizePt: number;
+  bold: boolean;
+  italic: boolean;
+}
+
+/** A text a column or a row shows. */
+export interface FitText extends FitRun {
+  /** What stands beside the text: its indent and an icon. */
+  indentPt: number;
+  /** The text breaks into lines this wide; absent for one line. */
+  wrapPt?: number;
+  /** 1 to 90 degrees upwards, 91 to 180 downwards by 1 to 90, 255 for letters
+   *  under each other. */
+  rotation?: number;
+  /** A text in several fonts; the runs spell it. */
+  runs?: FitRun[];
+}
+
+/** What a column or a row shows: its distinct texts. */
+export interface FitTrack {
+  /** Zero-based. */
+  index: number;
+  texts: FitText[];
+  /** Whether it shows more than are listed; the longest are. */
+  more: boolean;
+}
+
 export interface SheetEngineSheets {
   /** Put the sheet at `from` at position `to` of the tabs; the sheets between
    *  get other ids. The same move backwards takes it back, except for a span
@@ -19,6 +50,15 @@ export interface SheetEngineSheets {
    *  order; none prints the whole sheet again. Throws, with nothing changed,
    *  when one is no range or is on another sheet. */
   setPrintAreas?(sheet: number, ranges: readonly string[]): void;
+  /** What the columns `first..=last` show, hidden rows included: what an
+   *  AutoFit measures. A column without text is left out. */
+  columnTexts?(sheet: number, first: number, last: number): FitTrack[];
+  /** What the rows `first..=last` show. The first text of a row is empty, in
+   *  the font of its empty cells, which make it as high as any other; a row
+   *  that is left out has the default height. */
+  rowTexts?(sheet: number, first: number, last: number): FitTrack[];
+  /** The width for `setColWidth` that fits a text `textPt` wide. */
+  fitColWidth?(textPt: number): number;
   /** What `ask` answers with the column widths pages were written with
    *  before sheet ADR 544: to recognise what a document recorded of a placed
    *  table. `ask` must not wait for anything. */
@@ -29,6 +69,9 @@ export interface SheetWasmEngineSheets {
   move_sheet?(from: number, to: number): { changed: CellChange[] };
   duplicate_sheet?(sheet: number): number;
   set_print_areas?(sheet: number, ranges: string[]): void;
+  column_texts?(sheet: number, first: number, last: number): FitTrack[];
+  row_texts?(sheet: number, first: number, last: number): FitTrack[];
+  fit_col_width?(textPt: number): number;
   earlier_widths?(on: boolean): void;
 }
 
@@ -56,6 +99,11 @@ export function wrapSheets(
       tick();
       need("set_print_areas")(sheet, [...ranges]);
     },
+    columnTexts: (sheet, first, last) =>
+      need("column_texts")(sheet, first, last) as FitTrack[],
+    rowTexts: (sheet, first, last) =>
+      need("row_texts")(sheet, first, last) as FitTrack[],
+    fitColWidth: (textPt) => need("fit_col_width")(textPt) as number,
     withEarlierWidths: (ask) => {
       need("earlier_widths")(true);
       try {

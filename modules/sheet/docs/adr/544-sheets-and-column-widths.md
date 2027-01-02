@@ -2,7 +2,7 @@
 
 - **Status:** Accepted 2027-01-02. Extends ADRs 510, 513 and 517.
 - **Scope:** `sheet-xlsx/src/{sheet_package,sheet_refs,structure}.rs`, `sheet-file/src/session/{sheets,open,placed}.rs`,
-  `sheet-core/src/width.rs`.
+  `sheet-file/src/session/fit.rs`, `sheet-core/src/width.rs`.
 
 ## Context
 
@@ -43,6 +43,12 @@ that column is 64 px, 48 pt: the stored width has the cell's padding in it, and 
    the new widths into the table where it stands; so does a relink. The editor (`asRecorded` in `lower.ts`, for tables,
    windows and chains) and the native host (`SheetSession::as_shown`) ask the same way, and nothing else may ask under
    the earlier rule.
+8. **AutoFit is measured by the host** with the page engine's text measurement. The engine answers the distinct texts of
+   a column or a row with their fonts (`fit_texts`, at most 500 of each, the longest) and turns the measured width into
+   the one to store (`fit_col_width`). Which cells count is Excel's: those in hidden rows and columns do, and so do
+   conditional formats and their icons; a merge over several of the fitted tracks does not; a wrapped or justified text
+   has the lines the cell's present width gives it, any other text is one line; a row is at least as high as the font of
+   its empty cells asks.
 
 ## Consequences
 
@@ -52,6 +58,7 @@ that column is 64 px, 48 pt: the stored width has the cell's padding in it, and 
 - A workbook that calculates only on demand is calculated by these three.
 - A document placed before the rule costs a second lowering of each table when it is opened. Its tables change their
   widths with the first refresh after an edit, all of them at once.
+- A fitted column is 1 px wider than Excel's, which leaves 7 px beside the text where the grid needs 3 pt on each side.
 - A default font that is not in the table may make columns a pixel or more per character too narrow or too wide.
 
 ## Evidence
