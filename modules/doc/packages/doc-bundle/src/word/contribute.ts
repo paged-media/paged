@@ -217,8 +217,13 @@ export function contributeWord(
     },
   };
   const hasText = () => host.text?.selection() != null;
+  // What formats the text takes its turn among the keys.
+  const command = (name: WordCommandName) => {
+    const here = documentHere(host);
+    return host.text.inTurn(() => runWordCommand(here, name, state));
+  };
   const run = (name: WordCommandName) =>
-    runWordCommand(documentHere(host), name, state).catch((err: unknown) =>
+    command(name).catch((err: unknown) =>
       host.log.warn(`paged.doc: ${name} failed: ${String(err)}`),
     );
 
@@ -262,6 +267,8 @@ export function contributeWord(
     );
   }
 
+  const inTurn = (task: () => Promise<unknown>) =>
+    void host.text.inTurn(task).then(() => store.refreshFormat());
   const write = (
     path:
       "characterFontFamily" | "characterFontSize" | "characterHighlightColor",
@@ -269,24 +276,19 @@ export function contributeWord(
       | { type: "text"; value: string }
       | { type: "length"; value: number }
       | { type: "colorRef"; value: string },
-  ) =>
-    void host.text.format([{ path, value }]).then(() => store.refreshFormat());
+  ) => inTurn(() => host.text.format([{ path, value }]));
   const home = makeHomeGroups(
     store,
     {
       run: (name) => void run(name).then(() => store.refreshFormat()),
       applyParagraphStyle: (id) =>
-        void host.text
-          .applyStyle("paragraph", id)
-          .then(() => store.refreshFormat()),
+        inTurn(() => host.text.applyStyle("paragraph", id)),
       setFontFamily: (family) =>
         write("characterFontFamily", { type: "text", value: family }),
       setFontSize: (size) =>
         write("characterFontSize", { type: "length", value: size }),
       setTextColor: (swatch) =>
-        void setTextColor(host, store.get().swatches, swatch).then(() =>
-          store.refreshFormat(),
-        ),
+        inTurn(() => setTextColor(host, store.get().swatches, swatch)),
       setHighlight: (swatch) => {
         if (swatch !== "Swatch/None") state.highlight = swatch;
         write("characterHighlightColor", {
@@ -296,8 +298,8 @@ export function contributeWord(
       },
       setShading: (swatch) => {
         state.shading = swatch;
-        void host.text
-          .format([
+        inTurn(() =>
+          host.text.format([
             {
               path: "paragraphShadingOn",
               value: { type: "bool", value: true },
@@ -310,8 +312,8 @@ export function contributeWord(
               path: "paragraphShadingTint",
               value: { type: "length", value: 100 },
             },
-          ])
-          .then(() => store.refreshFormat());
+          ]),
+        );
       },
     },
     deps.application,
@@ -540,7 +542,7 @@ export function contributeWord(
         const out = await review.runId(id);
         return out !== false;
       }
-      await runWordCommand(documentHere(host), name, state);
+      await command(name);
       return true;
     },
     dispose() {

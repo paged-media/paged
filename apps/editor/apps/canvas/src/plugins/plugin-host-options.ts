@@ -72,11 +72,13 @@ import {
 
 import {
   heldTypingStyle,
+  scopeOf,
   type PagedEditor,
   type TypingStyle,
 } from "@paged-media/shell";
 
 import { holdForNext } from "../commands/text-format-commands";
+import { TEXT_TURNS } from "../ui/text-editing/text-turns";
 import { rawClient } from "../ui/typing-coalescer";
 import { editorPublication } from "../contract/sign-off-state";
 import { createHostConsole, journal } from "../document/journal-sink";
@@ -302,6 +304,7 @@ export function createEditorHostOptions(
       const held = client && sel && heldTypingStyle(rawClient(client), sel);
       return held ? (held.formats ?? []) : [];
     },
+    inTurn: (task) => scopeOf(getEditor()).get(TEXT_TURNS).takeWithText(task),
     hold: async (writes) => {
       const editor = getEditor();
       const hold = editor?.contentSelection.setTypingStyle;
