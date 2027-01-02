@@ -42,3 +42,10 @@ is unchanged. Until that task lands the body describes the code.
 content level; Enter on a selected picture frame (and on its content level) enters Edit image,
 the context that declares `editsPlacedImages`. `isOwnedContent` answers true for a picture
 frame when such a context is registered.
+
+## Amendment 2027-01-02
+
+A document's module may bind Enter and F2 to entering the text of a selected frame (a deck in an
+application of its own, slide ADR 730), and a binding of the document's context comes before this
+key. A frame a plugin owns is still its plugin's: `usePathEditMode` answers such a press first, in
+the capture phase, and only when a scoped binding claims it. Everywhere else Enter is as decided.

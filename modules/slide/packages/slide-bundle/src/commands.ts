@@ -86,10 +86,11 @@ const HOST_DUPLICATE = "paged.edit.duplicate";
  *   For a selected object it is the host's Duplicate in the Slide
  *   application, where it does nothing in a text; elsewhere it stays the
  *   host's key (Place).
- * - PageUp / PageDown: the previous / next slide, in text too; the caret
- *   stays behind.
- * - Enter and F2: the selected placeholder's or text box's text, as
- *   PowerPoint enters it (slide ADR 730).
+ * - PageUp / PageDown: the previous / next slide. In the application in
+ *   text too, where the caret stays behind; elsewhere they move the caret
+ *   in text.
+ * - Enter and F2, in the application: the selected placeholder's or text
+ *   box's text, as PowerPoint enters it (slide ADR 730).
  */
 export const SLIDE_NORMAL_VIEW_KEYS: ReadonlyArray<{
   key: string;
@@ -98,9 +99,10 @@ export const SLIDE_NORMAL_VIEW_KEYS: ReadonlyArray<{
   noSelection?: true;
   /** Bound only while no text caret is active. */
   noCaret?: true;
-  /** Bound only while an object is selected or a text caret is active, in
-   *  the application of decks. */
+  /** Bound only while an object is selected or a text caret is active. */
   busy?: true;
+  /** Bound only in the application of decks (true), or only outside it. */
+  application?: boolean;
 }> = [
   { key: "cmd+m", command: CMD.newSlide },
   { key: "ctrl+m", command: CMD.newSlide },
@@ -116,12 +118,24 @@ export const SLIDE_NORMAL_VIEW_KEYS: ReadonlyArray<{
     noSelection: true,
     noCaret: true,
   },
-  { key: "cmd+d", command: HOST_DUPLICATE, busy: true },
-  { key: "ctrl+d", command: HOST_DUPLICATE, busy: true },
-  { key: "pageup", command: CMD.previousSlide },
-  { key: "pagedown", command: CMD.nextSlide },
-  { key: "enter", command: CMD.editText, noCaret: true },
-  { key: "f2", command: CMD.editText, noCaret: true },
+  {
+    key: "pageup",
+    command: CMD.previousSlide,
+    noCaret: true,
+    application: false,
+  },
+  {
+    key: "pagedown",
+    command: CMD.nextSlide,
+    noCaret: true,
+    application: false,
+  },
+  { key: "cmd+d", command: HOST_DUPLICATE, busy: true, application: true },
+  { key: "ctrl+d", command: HOST_DUPLICATE, busy: true, application: true },
+  { key: "pageup", command: CMD.previousSlide, application: true },
+  { key: "pagedown", command: CMD.nextSlide, application: true },
+  { key: "enter", command: CMD.editText, noCaret: true, application: true },
+  { key: "f2", command: CMD.editText, noCaret: true, application: true },
 ];
 
 /**
@@ -494,8 +508,9 @@ export function contributeSlideCommands(
         return true;
       }
     };
+    const application = deps.application === true;
     for (const k of SLIDE_NORMAL_VIEW_KEYS) {
-      if (k.busy && !deps.application) continue;
+      if ((k.application ?? application) !== application) continue;
       const when =
         k.command === HOST_DUPLICATE ? deckOpen : whens.get(k.command);
       if (!when) continue;

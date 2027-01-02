@@ -48,6 +48,7 @@ import {
   contributeSlideCommands,
 } from "../src/commands";
 import { slideEngine } from "../src/engine";
+import { leavesSelectionBehind } from "../src/go-to-slide";
 import { contributeMenu, MENU_ENTRIES } from "../src/menu";
 import { DeckModel } from "../src/model";
 import { ANIM_CMD, ANIM_MENU } from "../src/anim/contribute";
@@ -234,6 +235,7 @@ function setup(
     state.slides.map((s) => s.pageId),
   );
   const opened: string[] = [];
+  if (opts.application) leavesSelectionBehind(r.host);
   const handle = contributeSlideCommands(r.host, {
     store: opts.withStore === false ? null : store,
     model: new DeckModel(r.host, {
@@ -390,19 +392,41 @@ describe("paged.slide palette commands", () => {
         "viewport.revealText@2",
       ],
     });
-    // A deck in the full editor: with an object selected Cmd+D is Place.
+    // A deck in the full editor: with an object selected Cmd+D is Place,
+    // Enter and F2 are the host's, and in a text PageDown moves the caret.
     const inPaged = setup({
+      slides: 3,
+      active: 2,
       scopedKeys: true,
-      features: [...ALL, "contribute.keybinding.scope@1"],
+      features: [
+        ...ALL,
+        "contribute.keybinding.scope@1",
+        "viewport.revealText@2",
+      ],
     });
-    expect(inPaged.keys.filter((k) => k.key === "cmd+d")).toHaveLength(1);
-    inPaged.select(["u12"]);
-    const placed = inPaged.keys.find((k) => k.key === "cmd+d")!.when;
-    expect(typeof placed === "function" && placed(null)).toBe(false);
+    const pagedRuns = (key: string) =>
+      inPaged.keys
+        .filter((k) => k.scope && k.key === key)
+        .filter((k) => typeof k.when !== "function" || k.when(null))
+        .map((k) => k.command);
+    expect(pagedRuns("cmd+d")).toEqual([CMD.duplicateSlide]);
+    expect(pagedRuns("pagedown")).toEqual([CMD.nextSlide]);
+    inPaged.select([{ kind: "textFrame", id: "t1" }]);
+    for (const key of ["cmd+d", "enter", "f2"])
+      expect(pagedRuns(key), key).toEqual([]);
+    await inPaged.commands.get(CMD.nextSlide)!.handler(null);
+    expect(inPaged.visited).toEqual(["p3"]);
+    expect(inPaged.host.selection.get()).toHaveLength(1);
+    inPaged.setCaret({ story: "u1", offset: 0 });
+    expect(pagedRuns("pagedown")).toEqual([]);
+    expect(pagedRuns("pageup")).toEqual([]);
+    expect(pagedRuns("ctrl+m")).toEqual([CMD.newSlide]);
 
     const scoped = s.keys.filter((k) => k.scope);
     expect(scoped.map((k) => `${k.key}→${k.command}`)).toEqual(
-      SLIDE_NORMAL_VIEW_KEYS.map((k) => `${k.key}→${k.command}`),
+      SLIDE_NORMAL_VIEW_KEYS.filter((k) => k.application !== false).map(
+        (k) => `${k.key}→${k.command}`,
+      ),
     );
     for (const k of scoped) {
       expect(k.scope).toEqual({ editContext: DECK_CONTEXT });

@@ -74,7 +74,7 @@ import {
   type Imported,
   type ImportReport,
 } from "./engine.js";
-import { goToSlide } from "./go-to-slide.js";
+import { goToSlide, leavesSelectionBehind } from "./go-to-slide.js";
 import { lossLines, slideLossDiagnostics } from "./losses.js";
 import { giveDocumentEmbeddedFonts } from "./fonts.js";
 import { contributeMenu } from "./menu.js";
@@ -554,6 +554,7 @@ export function activate(host: BundleHost): BundleHandle {
     },
   });
   disposers.push(() => kind.dispose());
+  if (kind.active) leavesSelectionBehind(host);
   if (kind.active && host.supports("contribute.overlay@1")) {
     const prompts = new Prompts(host, deck);
     const drawn = host.contribute.overlay(promptsOverlay(host, prompts));

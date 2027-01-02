@@ -29,11 +29,14 @@ would have opened as an empty page.
 5. **Typing needs no double-click.** A new deck begins with the caret in its title. Enter or F2 on a
    selected placeholder or text box selects its text, as in PowerPoint; the slide stays where it is
    (`viewport.revealText` with `move: false`, editor ADR 1267).
-6. **The Normal-view keys are PowerPoint's in text too.** PageUp and PageDown change the slide wherever the
-   caret is, and the caret and the selection stay behind: every way to another slide goes through
-   `go-to-slide.ts`. Cmd/Ctrl+D duplicates the slide while nothing is selected. In the application it also
-   duplicates the selected object (the host's Duplicate) and does nothing in a text; for a deck in the full
-   editor a selected object keeps the host's key, Place (editor ADR 307).
+6. **In the application the Normal-view keys are PowerPoint's in text too.** PageUp and PageDown change the
+   slide wherever the caret is, and the caret and the selection stay behind: every way to another slide goes
+   through `go-to-slide.ts`. Cmd/Ctrl+D duplicates the slide while nothing is selected, else the selected
+   object (the host's Duplicate), and does nothing in a text. Enter and F2 enter the text of the selected
+   placeholder or text box; on a frame another module owns (a placed worksheet) they enter that module
+   (editor ADR 282). For a deck in the full editor all of this is as it was: in a text PageUp and PageDown
+   move the caret, going to a slide leaves the selection alone, a selected object keeps the host's key,
+   Place (editor ADR 307), and Enter and F2 are the host's.
 7. **The window is a presentation program's** (`apps/canvas/src/solo/slide.ts`). The thumbnails are open at
    the left, the slide's settings and its transition stand above its notes and comments at the right, and
    *Present* is a button in the header. The rail is Select, Type, the shapes and the line. Swatches, text

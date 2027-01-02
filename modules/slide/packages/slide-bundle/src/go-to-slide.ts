@@ -16,21 +16,29 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Going to another slide as PowerPoint does (slide ADR 730): what was
-// selected, and the caret, stay behind with the slide that is left.
+// Going to another slide (slide ADR 730). In the application of decks it is
+// PowerPoint's: what was selected, and the caret, stay behind with the slide
+// that is left. For a deck in the full editor the view moves alone.
 
 import type { BundleHost } from "@paged-media/plugin-api";
 
-/** Show `pageId` with nothing selected on it; false where the host has no
- *  view to move. */
+const applications = new WeakSet<BundleHost>();
+
+/** `host` is the application of decks. */
+export function leavesSelectionBehind(host: BundleHost): void {
+  applications.add(host);
+}
+
+/** Show `pageId`; false where the host has no view to move. */
 export async function goToSlide(
   host: BundleHost,
   pageId: string,
 ): Promise<boolean> {
   if (!host.supports("viewport.pages@1")) return false;
   // Not waited for: a second PageDown counts from the slide then shown.
-  host.selection
-    .set([])
-    .catch((e: unknown) => host.log.warn(`paged.slide: ${String(e)}`));
+  if (applications.has(host))
+    host.selection
+      .set([])
+      .catch((e: unknown) => host.log.warn(`paged.slide: ${String(e)}`));
   return host.viewport.goToPage(pageId);
 }
