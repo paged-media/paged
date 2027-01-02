@@ -207,6 +207,21 @@ const offer = (over: Partial<BarOffer> = {}): BarOffer => ({
   ...over,
 });
 
+describe("an application's own document", () => {
+  const input = { documentOpen: true, loading: false, elements: 0 };
+  test("has its module's context as the whole bar, and nothing without one", () => {
+    const bar = (editContext: string | null) =>
+      resolveBarContexts({
+        ...input,
+        own: true,
+        editContext,
+      } as Parameters<typeof resolveBarContexts>[0]).contexts;
+    expect(bar("sheet")).toEqual(["sheet"]);
+    // Neither the page's controls nor those of an editor with nothing open.
+    expect(bar(null)).toEqual([BAR_CONTEXT.own]);
+  });
+});
+
 describe("barGroupViews", () => {
   test("the groups in the host's order, with the controls of the contexts only", () => {
     const views = barGroupViews(offer());

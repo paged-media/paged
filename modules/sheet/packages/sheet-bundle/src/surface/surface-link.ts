@@ -139,8 +139,9 @@ export interface SurfaceLink {
   viewSurface: BundleHost["contribute"]["viewSurface"];
 }
 
-/** Each surface's text field, by link (so the bar can focus it). */
-export const editors = new WeakMap<SurfaceLink, HTMLTextAreaElement>();
+/** What takes each surface's keys, by link (so the bar can focus it): its text
+ *  field, or a chart sheet. */
+export const editors = new WeakMap<SurfaceLink, HTMLElement>();
 
 /** Ctrl and a click is the other button there. */
 export const IS_MAC =

@@ -99,6 +99,7 @@ import { noteModuleContexts } from "../panels/output/export-center/sources";
 import { problemsOf } from "../panels/review/problems-store";
 import { exitEditContextAsked } from "./exit-edit-context";
 import { useEditorInstance } from "./instance";
+import { printAndSay } from "./print-pdf";
 
 // W3.1 — the schema-panel renderer the host injects. The shell renderer
 // walks a `PanelSchema` through the catalog's `CompositionRenderer`,
@@ -318,6 +319,7 @@ export function PluginBundles() {
         enterContextRef.current(type, elementId, options),
       exitEditContext: (type, opts) =>
         exitEditContextAsked(scope, () => liveExitStack(), type, opts),
+      printPdf: (pdf) => printAndSay(scope, pdf),
       widgets: {
         CodeEditor,
         ColorPicker: HostColorPicker,

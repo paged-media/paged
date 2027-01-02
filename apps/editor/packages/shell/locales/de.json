@@ -670,6 +670,7 @@
   "shell.header.noDocument": "Kein Dokument",
   "shell.header.pageTitle": "{name} — Paged.",
   "shell.header.untitled": "Unbenanntes Dokument",
+  "shell.header.untitledFile": "Unbenannt",
   "shell.hover.group": "Gruppe",
   "shell.hover.item": "Objekt",
   "shell.hover.line": "Linie",

@@ -19,9 +19,16 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { PNG } from "pngjs";
+
 import { parts } from "../../headless/file-parts";
 import { pickNext, readFromDisk, withDisk, writeToDisk } from "../driver/disk";
-import { asTemplate, firstHidden, withMacros } from "../driver/workbook-files";
+import {
+  asTemplate,
+  chartAsTab,
+  firstHidden,
+  withMacros,
+} from "../driver/workbook-files";
 import { Worksheet } from "../driver/worksheet";
 
 const status = (page: Page) => page.locator("[data-save-status]");
@@ -207,6 +214,79 @@ test.describe("journey · what must not go wrong with a worksheet", () => {
         .get("[Content_Types].xml")!
         .toString(),
     ).toContain("sheet.main+xml");
+  });
+
+  test("a tab that is a chart shows it, takes no cells and is kept @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+  }) => {
+    await withDisk(page);
+    const sheet = new Worksheet(page);
+    await sheet.open();
+    await sheet.goTo("A1");
+    await sheet.enter("Rent", "Paper", "Travel");
+    await sheet.goTo("B1");
+    await sheet.enter("120", "80", "40");
+    await sheet.goTo("B2");
+    await sheet.menu("Insert", /^Insert chart/);
+    await page.getByTestId("sheet-chart-title").fill("Office");
+    await page.keyboard.press("Enter");
+    await pickNext(page, "made.xlsx");
+    await sheet.chord("s");
+    await expect(chip(page)).toHaveText("made");
+    const made = parts((await readFromDisk(page, "made.xlsx"))!);
+    await writeToDisk(page, "tab.xlsx", chartAsTab(made, "first"));
+    await pickNext(page, "tab.xlsx");
+    await sheet.chord("o");
+    await expect(chip(page)).toHaveText("tab");
+    await expect.poll(() => sheet.names()).toEqual(["Chart1", "Sheet1"]);
+
+    const chart = page.getByRole("img", { name: /^Office: Chart1/ });
+    await expect(chart).toBeFocused();
+    await expect(sheet.field()).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const png = PNG.sync.read(await chart.screenshot());
+        let bars = 0;
+        // Neither grey nor white: the series.
+        for (let i = 0; i < png.data.length; i += 4)
+          if (Math.abs(png.data[i]! - png.data[i + 2]!) > 60) bars += 1;
+        return bars;
+      })
+      .toBeGreaterThan(5000);
+    await page.keyboard.type("7");
+    await page.keyboard.press("Delete");
+    await expect(status(page)).toHaveText("No changes");
+    await expect(page.locator('[data-format-bar="bold"]')).toHaveCount(0);
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/chart-tab.png` });
+
+    await sheet.menu("File", "Page setup…");
+    const pages = page.getByRole("region", { name: "Print" });
+    await expect(pages.getByTestId("sheet-print-page")).toHaveText(
+      "Page 1 of 1",
+    );
+    await expect(
+      pages.getByRole("combobox", { name: "Orientation" }),
+    ).toHaveValue("landscape");
+    await expect(
+      pages.getByRole("checkbox", { name: "Grid lines" }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(chart).toBeFocused();
+
+    await page.keyboard.press("Control+PageDown");
+    await expect(sheet.field()).toBeFocused();
+    await sheet.goTo("B1");
+    await sheet.enter("200");
+    await page.getByRole("tab", { name: "Chart1" }).click();
+    await expect(chart).toBeFocused();
+    await sheet.chord("s");
+    await expect(status(page)).toHaveText(/^Saved/);
+    await expect.poll(() => cellsOf(page, "tab.xlsx")).toContain("<v>200</v>");
+    const kept = parts((await readFromDisk(page, "tab.xlsx"))!);
+    expect(
+      [...kept.keys()].filter((k) => /chartsheets\/[^/]+\.xml$/.test(k)),
+    ).toHaveLength(1);
   });
 
   test("the keyboard and an input method are enough @feat:editor-shell.solo-mode @level:edge", async ({

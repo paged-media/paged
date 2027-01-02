@@ -160,8 +160,10 @@ describe("every app binding fires its command at the document root", () => {
     expect(plus({ ctrl: true })).toBe("paged.view.zoomIn");
   });
 
-  test("zoom, open and save", () => {
+  test("zoom, open, save and print", () => {
     covers(
+      "keybinding:cmd+p→paged.file.print",
+      "keybinding:ctrl+p→paged.file.print",
       "keybinding:cmd+o→paged.file.openIdml",
       "keybinding:ctrl+o→paged.file.openIdml",
       "keybinding:cmd+=→paged.view.zoomIn",
@@ -178,6 +180,7 @@ describe("every app binding fires its command at the document root", () => {
       expect(fires(`${mod}+-`)).toBe("paged.view.zoomOut");
       expect(fires(`${mod}+o`)).toBe("paged.file.openIdml");
       expect(fires(`${mod}+s`)).toBe("paged.file.savePaged");
+      expect(fires(`${mod}+p`)).toBe("paged.file.print");
       expect(fires(`${mod}+shift+s`)).toBe("paged.file.saveCopy");
     }
     // Unguarded: they work with no document and with a caret too.

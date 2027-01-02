@@ -3,8 +3,8 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1109,
-    "keybinding": 285,
+    "command": 1112,
+    "keybinding": 287,
     "menu": 760,
     "panel": 142,
     "tool": 123
@@ -3081,6 +3081,11 @@
       "owner": "media.paged.sheet"
     },
     {
+      "id": "command:media.paged.sheet.command.exportPdf",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
       "id": "command:media.paged.sheet.command.fillDown",
       "kind": "command",
       "owner": "media.paged.sheet"
@@ -3162,6 +3167,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.insertColumns",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.insertPageBreak",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -3307,6 +3317,11 @@
     },
     {
       "id": "command:media.paged.sheet.command.relink",
+      "kind": "command",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "command:media.paged.sheet.command.removePageBreaks",
       "kind": "command",
       "owner": "media.paged.sheet"
     },
@@ -6061,6 +6076,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+p→paged.file.print",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:cmd+r→media.paged.doc.command.word.alignRight",
       "kind": "keybinding",
       "owner": "media.paged.doc"
@@ -6542,6 +6562,11 @@
     },
     {
       "id": "keybinding:ctrl+plus→paged.view.zoomIn",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+p→paged.file.print",
       "kind": "keybinding",
       "owner": "editor"
     },

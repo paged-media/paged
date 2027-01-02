@@ -76,8 +76,10 @@ import { contributeSheetTemplateFields } from "./template-fields";
 import { makeWorkbookPanel } from "./panels/workbook-panel";
 import { revealWorkbookSection } from "./panels/workbook-groups";
 import { makeGridPanel } from "./panels/grid-panel";
+import { chartOnShow } from "./sheet-tabs";
 import { contributeWorkbookEditor } from "./workbook-editor";
 import { contributeWorkbookKind } from "./workbook-kind";
+import type { WorksheetUi } from "./surface/worksheet-ui";
 import { makeSheetFrameSurface } from "./surface/sheet-frame-surface";
 import { makeDatasetsPanel } from "./panels/datasets-panel";
 import {
@@ -131,7 +133,11 @@ export function activate(host: BundleHost): BundleHandle {
   // An application of workbooks keeps its workbook as a file (editor ADR
   // 1266): the session is then no Paged document's, and the browser stores
   // and restores nothing of it.
-  const ownFiles = contributeWorkbookKind(host, () => session);
+  const ownFiles = contributeWorkbookKind(
+    host,
+    () => session,
+    () => screen,
+  );
   const session = createWorkbookSession(host, {
     detached: ownFiles.active,
     // Cmd+F on the grid: a worksheet has its own find card, a sheet on a page
@@ -154,6 +160,13 @@ export function activate(host: BundleHost): BundleHandle {
   // gate asks what the handlers ask: an engine AND an active sheet.
   const workbookIsOpen = () =>
     session.state().engine !== null && session.state().activeSheet !== null;
+  /** The worksheet's screen in an application, once there is one. */
+  let screen: WorksheetUi | null = null;
+  /** What acts on a sheet is not offered while the pages of a print are on
+   *  show in its place, and what acts on cells not on a chart sheet. */
+  const sheetIsShown = () =>
+    workbookIsOpen() && !(screen?.shown().printing ?? null);
+  const cellsAreShown = () => sheetIsShown() && chartOnShow(session) === null;
   // ADR 023 — the binding-provider handle is the SECOND thing allocated
   // outside a facade-tracked registration (the session is the first), so
   // dispose tears it down explicitly. `null` on a host with no registry.
@@ -408,7 +421,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.copySelection",
     title: t(COMMANDS.copySelection),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: async () => {
       const r = await session.copySelection();
       if (!r.ok) refused("copySelection", r.message);
@@ -429,7 +442,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.pasteSelection",
     title: t(COMMANDS.pasteSelection),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: async () => {
       const r = await session.pasteAtSelection();
       if (!r.ok) refused("pasteSelection", r.message);
@@ -465,7 +478,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.paginateToChain",
     title: t(COMMANDS.paginateToChain),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: async () => {
       const r = await session.paginateSelection();
       if (!r.ok) refused("paginateToChain", r.message);
@@ -495,7 +508,7 @@ export function activate(host: BundleHost): BundleHandle {
       id: `media.paged.sheet.command.${suffix}`,
       title: t(title),
       category: "Sheet",
-      when: workbookIsOpen,
+      when: cellsAreShown,
       handler: () => {
         const r = session.structuralEdit(kind);
         if (!r.ok) refused(suffix, r.message);
@@ -506,7 +519,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.addSheet",
     title: t(COMMANDS.addSheet),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.addSheet();
       if (!r.ok) refused("addSheet", r.message);
@@ -520,7 +533,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.fillDown",
     title: t(COMMANDS.fillDown),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.fillDown();
       if (!r.ok) refused("fillDown", r.message);
@@ -530,7 +543,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.fillRight",
     title: t(COMMANDS.fillRight),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.fillRight();
       if (!r.ok) refused("fillRight", r.message);
@@ -540,7 +553,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.clearCells",
     title: t(COMMANDS.clearCells),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.clearSelection();
       if (!r.ok) refused("clearCells", r.message);
@@ -550,14 +563,14 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.findInSheet",
     title: t(COMMANDS.findInSheet),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: showFind,
   });
   host.contribute.command({
     id: "media.paged.sheet.command.findNext",
     title: t(COMMANDS.findNext),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       if (!session.findAgain())
         host.log.info("findNext: no match (or no search yet)");
@@ -569,14 +582,14 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.cutSelection",
     title: t(COMMANDS.cutSelection),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => session.cutSelection(),
   });
   host.contribute.command({
     id: "media.paged.sheet.command.formatCells",
     title: t(COMMANDS.formatCells),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       void host.shell?.openPanel?.(PROPERTIES_PANEL_ID);
     },
@@ -585,28 +598,28 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.pasteSpecial",
     title: t(COMMANDS.pasteSpecial),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => session.openPasteSpecial(),
   });
   host.contribute.command({
     id: "media.paged.sheet.command.dataValidation",
     title: t(COMMANDS.dataValidation),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => void session.openDataCard({ kind: "validation" }),
   });
   host.contribute.command({
     id: "media.paged.sheet.command.circleInvalid",
     title: t(COMMANDS.circleInvalid),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => void session.toggleInvalidCircles(),
   });
   host.contribute.command({
     id: "media.paged.sheet.command.toggleFilter",
     title: t(COMMANDS.toggleFilter),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.toggleAutofilter();
       if (!r.ok) refused("toggleFilter", r.message);
@@ -616,7 +629,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.hideSelection",
     title: t(COMMANDS.hideSelection),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.hideSelection(true);
       if (!r.ok) refused("hideSelection", r.message);
@@ -626,7 +639,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.unhideSelection",
     title: t(COMMANDS.unhideSelection),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.hideSelection(false);
       if (!r.ok) refused("unhideSelection", r.message);
@@ -636,7 +649,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.groupSelection",
     title: t(COMMANDS.groupSelection),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.groupSelection(true);
       if (!r.ok) refused("groupSelection", r.message);
@@ -646,7 +659,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.ungroupSelection",
     title: t(COMMANDS.ungroupSelection),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => {
       const r = session.groupSelection(false);
       if (!r.ok) refused("ungroupSelection", r.message);
@@ -656,7 +669,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.goalSeek",
     title: t(COMMANDS.goalSeek),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => void session.openDataCard({ kind: "goalSeek" }),
   });
   // Sheet ADR 528 — a thread on the active cell: the card asks for the text,
@@ -665,7 +678,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.newComment",
     title: t(COMMANDS.newComment),
     category: "Sheet",
-    when: workbookIsOpen,
+    when: cellsAreShown,
     handler: () => void session.openDataCard({ kind: "comment" }),
   });
   const application = contributeApplication(host, session, {
@@ -673,10 +686,11 @@ export function activate(host: BundleHost): BundleHandle {
     workbookIsOpen,
     refused,
   });
+  screen = application.ui;
   const gridCommands = contributeGridCommands(
     host,
     session,
-    workbookIsOpen,
+    { cells: cellsAreShown, sheet: sheetIsShown },
     refused,
   );
   // Where a comment thread's cell address points on the page (the host pins

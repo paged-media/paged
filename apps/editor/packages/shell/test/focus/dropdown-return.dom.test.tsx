@@ -96,7 +96,18 @@ describe("a dropdown picked from with the pointer", () => {
       by(from).focus();
       expect(await choose("pick")).toBe("cells");
     }
-    field.style.display = "none";
+    // Under another view of the document, which marks its own.
+    const under = document.createElement("div");
+    under.toggleAttribute("inert", true);
+    root.append(under);
+    under.append(field);
+    const over = document.createElement("textarea");
+    over.id = "pages";
+    over.setAttribute("data-document-field", "");
+    root.append(over);
+    by("view").focus();
+    expect(await choose("pick")).toBe("pages");
+    over.style.display = "none";
     by("view").focus();
     expect(await choose("pick")).toBe("view");
   });

@@ -28,6 +28,7 @@ import { t } from "@paged-media/strings";
 import { COMMANDS, NOTICES, PANELS } from "./messages";
 import { objectCommands } from "./object-commands";
 import type { SessionResult, WorkbookSession } from "./session";
+import { chartOnShow } from "./sheet-tabs";
 import { makeWorksheetEditor } from "./surface/worksheet-editor";
 import { worksheetUi, type WorksheetUi } from "./surface/worksheet-ui";
 
@@ -94,10 +95,12 @@ export function contributeApplication(
     component: makeWorksheetEditor({ host, session, ui }),
     when: () => active,
   });
+  const sheetIsShown = () => workbookIsOpen() && ui.shown().printing === null;
+  const cellsAreShown = () => sheetIsShown() && chartOnShow(session) === null;
   const command = (
     id: keyof typeof COMMANDS & string,
     run: () => SessionResult | void | Promise<SessionResult | void>,
-    when = () => active && workbookIsOpen(),
+    when = () => active && cellsAreShown(),
   ) =>
     host.contribute.command({
       id: `${C}.${id}`,
@@ -112,9 +115,16 @@ export function contributeApplication(
   command("zoomIn", () => ui.zoom.step(1));
   command("zoomOut", () => ui.zoom.step(-1));
   command("zoom100", () => ui.zoom.set(1));
-  command("renameSheet", () => ui.askName(session.state().activeSheet));
+  command(
+    "renameSheet",
+    () => ui.askName(session.state().activeSheet),
+    () => active && sheetIsShown(),
+  );
   for (const [id, run, offered] of objectCommands(host, session, ui))
-    command(id, run, () => active && workbookIsOpen() && (offered?.() ?? true));
+    command(id, run, () => active && cellsAreShown() && (offered?.() ?? true));
+  const pages = () => active && workbookIsOpen();
+  command("pageSetup", () => ui.print("setup"), pages);
+  command("exportPdf", () => ui.print("pdf"), pages);
 
   const subs: { dispose(): void }[] = [];
   const begin = () => {
@@ -145,16 +155,17 @@ export function contributeApplication(
       scope: { editContext: "sheet" },
     });
     // The workbook is the document: its menus, bar, keys and the panels that
-    // answer for its cells apply wherever the focus is.
+    // answer for its cells apply wherever the focus is, while there are cells
+    // to see.
     let held = false;
     const sync = () => {
-      const open = workbookIsOpen();
+      const open = cellsAreShown();
       if (open === held) return;
       held = open;
       host.shell.setDocumentContext(open ? "sheet" : null);
     };
     if (host.supports("shell.documentContext@1")) {
-      subs.push(session.onDidChange(sync));
+      subs.push(session.onDidChange(sync), { dispose: ui.subscribe(sync) });
       sync();
     }
   };

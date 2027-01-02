@@ -24,7 +24,9 @@
 import type { FormatStep } from "./document-memory";
 import type { SheetEngine, SheetInfo } from "./engine";
 import type { SheetRenumbered } from "./engine-objects";
+import { takePaperOf } from "./printing";
 import type { SessionResult } from "./session-state";
+import type { WorkbookSession } from "./workbook-session";
 
 export interface SheetTabs {
   /** Add a worksheet (empty name = next free `SheetN`) and make it active. */
@@ -55,6 +57,15 @@ export interface SheetTabsDeps {
   renumber(to: Renumbering): void;
   /** Make a sheet the active one. */
   show(id: number): void;
+}
+
+/** The sheet on show, when it is a chart and has no cells. */
+export function chartOnShow(
+  session: Pick<WorkbookSession, "sheets" | "state">,
+): SheetInfo | null {
+  const { activeSheet } = session.state();
+  const sheet = session.sheets().find((s) => s.id === activeSheet);
+  return sheet?.kind === "chartsheet" ? sheet : null;
 }
 
 /** What deleting `gone` does to the ids. */
@@ -144,7 +155,9 @@ export function sheetTabs(deps: SheetTabsDeps): SheetTabs {
     addSheet(name) {
       let id = -1;
       const add = (e: SheetEngine) => {
+        const first = e.listSheets()[0];
         id = door(e, "addSheet")(name ?? "");
+        if (first) takePaperOf(e, first.id, id);
       };
       const undo = (e: SheetEngine) => door(e, "deleteSheet")(id);
       return then(change(add, { undo, redo: add }), () => deps.show(id));

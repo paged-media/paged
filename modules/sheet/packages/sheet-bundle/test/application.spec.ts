@@ -34,6 +34,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { contributeApplication } from "../src/application";
 import { contributeGridCommands } from "../src/grid-commands";
+import { chartOnShow } from "../src/sheet-tabs";
 import { createWorkbookSession } from "../src/session";
 import { fakeBundleHost } from "./fake-host";
 
@@ -92,7 +93,13 @@ async function application(active = true) {
     workbookIsOpen: open,
     refused,
   });
-  contributeGridCommands(host, session, open, refused);
+  const shown = () => open() && app.ui.shown().printing === null;
+  contributeGridCommands(
+    host,
+    session,
+    { cells: () => shown() && !chartOnShow(session), sheet: shown },
+    refused,
+  );
   app.begin();
   const run = async (id: string) => {
     const c = commands.get(`${C}.${id}`)!;
@@ -105,6 +112,29 @@ async function application(active = true) {
 }
 
 describe("a workbook's application", () => {
+  it("offers on a chart sheet what acts on a sheet, and nothing of cells", async () => {
+    const a = await application();
+    await a.session.newWorkbook();
+    a.session.addSheet();
+    const engine = a.session.state().engine!;
+    const list = engine.listSheets;
+    engine.listSheets = () =>
+      list().map((s) => (s.id === 1 ? { ...s, kind: "chartsheet" } : s));
+    a.session.setFrameSheet(1);
+    a.session.setFrameSheet(0);
+    expect(await a.run("toggleBold")).toBe(true);
+    a.session.setFrameSheet(1);
+    expect(await a.run("toggleBold")).toBe(false);
+    expect(await a.run("insertChart")).toBe(false);
+    expect(await a.run("insertPageBreak")).toBe(false);
+    expect(a.session.state().gridSelection).toBeNull();
+    expect(a.session.beginCellEdit("7", "enter")).toBe(false);
+    // The bar has nothing for it.
+    expect(a.contexts.at(-1)).toBeNull();
+    expect(await a.run("moveSheetLeft")).toBe(true);
+    engine.listSheets = list;
+  });
+
   it("has its worksheet and its keys, and takes the document while a workbook is open", async () => {
     const a = await application();
     expect(a.panels.map((p) => p.id)).toEqual([
@@ -189,6 +219,44 @@ describe("a workbook's application", () => {
     await run("printWholeSheet");
     expect(areas).toThrow("no print area");
   });
+
+  it.skipIf(!built)("breaks a page at the active cell", async () => {
+    covers(
+      "command:media.paged.sheet.command.insertPageBreak",
+      "command:media.paged.sheet.command.removePageBreaks",
+    );
+    const { session, run } = await application();
+    await session.newWorkbook();
+    session.selectCell(4, 2);
+    const breaks = () => session.pageSetup(0)!.breaks;
+    await run("insertPageBreak");
+    expect(breaks()).toEqual({ rows: [4], cols: [2] });
+    await run("removePageBreaks");
+    expect(breaks()).toEqual({ rows: [], cols: [] });
+  });
+
+  it.skipIf(!built)(
+    "shows its pages in the place of the cells, which then take no command",
+    async () => {
+      covers(
+        "command:media.paged.sheet.command.pageSetup",
+        "command:media.paged.sheet.command.exportPdf",
+      );
+      const { session, app, run, contexts } = await application();
+      expect(await run("pageSetup")).toBe(false);
+      await session.newWorkbook();
+      expect(contexts.at(-1)).toBe("sheet");
+      await run("pageSetup");
+      expect(app.ui.shown().printing).toBe("setup");
+      expect(contexts.at(-1)).toBeNull();
+      expect(await run("zoomIn")).toBe(false);
+      await run("exportPdf");
+      expect(app.ui.shown().printing).toBe("pdf");
+      app.ui.print(null);
+      expect(contexts.at(-1)).toBe("sheet");
+      expect(await run("zoomIn")).toBe(true);
+    },
+  );
 
   it.skipIf(!built)(
     "puts a picture and a chart on the sheet, orders and deletes them",

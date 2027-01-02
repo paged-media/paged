@@ -34,7 +34,14 @@ interface Shown {
   renaming: number | null;
   /** The card for a new chart is open. */
   charting: boolean;
+  /** The pages it prints are on show in the place of the cells, and what was
+   *  asked of them. */
+  printing: PrintAim | null;
 }
+
+/** What the pages are shown for: to print them, to save them as a PDF, or to
+ *  set them up. */
+export type PrintAim = "print" | "pdf" | "setup";
 
 export interface WorksheetUi {
   readonly zoom: SheetZoom;
@@ -44,6 +51,8 @@ export interface WorksheetUi {
   closeFind(): void;
   /** Open or close the card for a new chart. */
   chart(open: boolean): void;
+  /** Show the pages the workbook prints; null: the cells again. */
+  print(aim: PrintAim | null): void;
   /** Put a sheet on show. */
   show(id: number): void;
   add(): void;
@@ -65,7 +74,12 @@ export function worksheetUi(
   session: WorkbookSession,
   refused: (what: string, message: string) => void,
 ): WorksheetUi {
-  let shown: Shown = { finding: 0, renaming: null, charting: false };
+  let shown: Shown = {
+    finding: 0,
+    renaming: null,
+    charting: false,
+    printing: null,
+  };
   let target: MenuTarget = "cells";
   let focus: (() => void) | null = null;
   const listeners = new Set<() => void>();
@@ -81,6 +95,9 @@ export function worksheetUi(
     if (!r.ok) refused(what, r.message);
     return r.ok;
   };
+  const focusCells = () => {
+    if (focus) requestAnimationFrame(() => focus?.());
+  };
   return {
     zoom: sheetZoom(),
     shown: () => shown,
@@ -95,6 +112,18 @@ export function worksheetUi(
         say({ charting: open });
         return { ok: true };
       }),
+    print(aim) {
+      if (aim === shown.printing) return;
+      if (aim === null) {
+        say({ printing: null });
+        focusCells();
+        return;
+      }
+      settled("print", () => {
+        say({ printing: aim, finding: 0, charting: false, renaming: null });
+        return { ok: true };
+      });
+    },
     show: (id) =>
       void settled("show", () => {
         session.setFrameSheet(id);
@@ -110,7 +139,7 @@ export function worksheetUi(
     aim(at) {
       target = at;
     },
-    focusCells: () => void requestAnimationFrame(() => focus?.()),
+    focusCells,
     cells(take) {
       focus = take;
       return () => {
