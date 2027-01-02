@@ -90,9 +90,11 @@ export interface PluginCapabilities {
    *  `hitTest` gates `document.hitTest`; `sceneLayer` gates the in-frame
    *  `contribute.sceneLayer()` channel (C-1); `resourceProvider` gates
    *  the renderer pyramid-tile door `host.images.claimImageResource`
-   *  (C-6 / I-06). Declaring a surface is the prerequisite for the
+   *  (C-6 / I-06); `viewSurface` gates `contribute.viewSurface()`. Declaring a surface is the prerequisite for the
    *  matching door (the host gate throws on an undeclared use). */
-  rendering?: Array<"sceneLayer" | "overlay" | "hitTest" | "resourceProvider">;
+  rendering?: Array<
+    "sceneLayer" | "overlay" | "hitTest" | "resourceProvider" | "viewSurface"
+  >;
   /** The bundle registers keybindings directly via
    *  `contribute.keybinding`. Keybindings have no id to list under
    *  `contributes`, so this boolean is their declaration. v0 first-

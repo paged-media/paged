@@ -40,6 +40,7 @@
 //    same review as any other surface change.
 
 import type { DocumentKindRegistry } from "./host-files.js";
+import type { ViewSurface, ViewSurfaceOptions } from "./view-surface.js";
 import type { ComponentType } from "react";
 
 import type {
@@ -1652,6 +1653,11 @@ export interface PagedEditor {
       texts: readonly string[],
       sizePt: number,
     ): Promise<Array<{ advance: number; ascender: number; descender: number }>>;
+  };
+  /** The canvases the engine draws a bundle's own frames on
+   *  (`host.contribute.viewSurface`). Absent when the host has none. */
+  viewSurfaces?: {
+    open(canvas: OffscreenCanvas, options: ViewSurfaceOptions): ViewSurface;
   };
   /** C-1 — in-frame plugin scene layers. The editor routes these to the
    *  canvas-wasm `submitSceneLayer` / `clearSceneLayer` channel (async,

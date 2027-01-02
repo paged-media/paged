@@ -235,6 +235,81 @@ console.log((await all("sheet")).join(" "));
 }
 
 #[test]
+fn a_batch_deletes_the_sheets_it_names_or_nothing() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("06-multisheet-1904.xlsx"));
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+const names = async () => (await all("sheet")).join(" ").replaceAll(S + "sheet/", "");
+const gone = (name) => ({ op: "delete", address: S + "sheet/" + name });
+const write = (at) => ({ op: "set", address: S + "cell/" + at, path: "value", value: "new" });
+await run("addSheet", { name: "Last" });
+const r = JSON.parse(await paged.batch([write("Notes!A9"), gone("Data"), write("Data!A1")]));
+console.log(JSON.stringify(r));
+console.log(await names(), await value("cell/Notes!A9", "value") === "");
+await paged.batch([gone("Summary"), gone("Data"), write("Notes!A9")]);
+console.log(await names(), await value("cell/Notes!A9", "value"));
+"#,
+    );
+    assert!(
+        out[0].contains("is deleted earlier in the same write"),
+        "{out:?}"
+    );
+    assert_eq!(out[1], "Summary Data Notes Last true");
+    assert_eq!(out[2], "Notes Last new");
+}
+
+/// Sheet ADR 544.
+#[test]
+fn a_sheet_is_copied_and_moved_and_its_table_goes_with_it() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("06-multisheet-1904.xlsx"));
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+const names = async () => (await all("sheet")).join(" ").replaceAll(S + "sheet/", "");
+console.log(await names());
+console.log(await run("duplicateSheet", { sheet: "Summary" }));
+await run("moveSheet", { sheet: "Summary", to: 3 });
+console.log(await names());
+await set("cell/Summary!A1", "value", "the one placed");
+await set("cell/Summary%20(2)!A1", "value", "the copy");
+try { await run("moveSheet", { sheet: "Summary", to: 4 }); } catch (e) { console.log(e.message); }
+"#,
+    );
+    assert_eq!(out[0], "Summary Data Notes");
+    assert_eq!(out[1], "plugin:media.paged.sheet/sheet/Summary%20(2)");
+    assert_eq!(out[2], "Summary%20(2) Data Notes Summary");
+    assert!(out[3].contains("the last of 4 sheets is 3"), "{out:?}");
+    assert_eq!(bound(&mut app, doc)[0].sheet, "Summary");
+    let model = app.session(doc).unwrap().model().unwrap();
+    assert_eq!(tables(model)[0][0][0], "the one placed");
+}
+
+#[test]
+fn a_print_area_is_set_placed_and_cleared() {
+    let mut app = app();
+    let doc = app.create_document(&Default::default()).unwrap();
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+await run("importCsv", { text: "a,b,c\n1,2,3", name: "list.csv" });
+const printed = { source: "printArea", ref: "list" };
+await run("setPrintArea", { sheet: "list", ranges: ["A1:A2", "C1:C2"] });
+console.log((await run("place", printed)).frames.length);
+await run("clearPrintArea", { sheet: "list" });
+try { await run("place", printed); } catch (e) { console.log(e.message); }
+"#,
+    );
+    assert_eq!(out[0], "2");
+    assert!(out[1].contains("has no print area"), "{out:?}");
+}
+
+#[test]
 fn text_becomes_a_workbook_and_its_ranges_frames() {
     let mut app = app();
     let doc = app.create_document(&Default::default()).unwrap();

@@ -50,7 +50,7 @@ fn part_text(bytes: &[u8], name: &str) -> String {
 /// A one-sheet package. `workbook_extra` lands in `<workbook>` after
 /// `<sheets>`; `ws_body` is the whole inside of `<worksheet>`; `styles` (when
 /// given) is the `xl/styles.xml` part.
-fn package(workbook_extra: &str, ws_body: &str, styles: Option<&str>) -> Vec<u8> {
+pub fn package(workbook_extra: &str, ws_body: &str, styles: Option<&str>) -> Vec<u8> {
     let mut buf = Vec::new();
     {
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));

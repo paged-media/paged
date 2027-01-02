@@ -50,15 +50,23 @@ export interface TouchedCells {
   lastCol: number;
 }
 
+/** A change after which sheets have other ids: an id is a sheet's place
+ *  among the tabs. */
+export type SheetRenumbered =
+  | { change: "deleted" | "inserted"; sheet: number }
+  | { change: "moved"; from: number; to: number };
+
 /** What a write did, for what the host keeps besides the workbook. */
 export interface SheetWritten {
   /** The cells it changed by name; empty for a write with another reach. */
   touched: TouchedCells[];
+  /** Each with the id its sheet had before the write. */
   renamed: { sheet: number; was: string }[];
   /** The workbook's name, where the write gave it one. */
   name: string | null;
   deletedCharts: number[];
-  deletedSheets: number[];
+  /** What gave sheets other ids, in its order. */
+  renumbered: SheetRenumbered[];
   /** The id of what each `create` made, in their order. */
   created: string[];
 }

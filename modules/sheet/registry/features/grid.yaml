@@ -25,6 +25,20 @@
     rust: ["sheet-file/tests/it/widths.rs::a_table_placed_before_the_rule_is_recognised__feat__sheet_grid_col_width"]
     vitest: ["packages/sheet-bundle/test/headless/native-document.headless.test.ts"]
 
+- id: sheet.grid.fit-text
+  title: What AutoFit measures — the distinct texts a column or a row shows, in their fonts, with Excel's rules for merged, wrapped, hidden and conditionally formatted cells, and the width that fits a measured text
+  status: implemented
+  provenance: ["sheet ADR 544", "sheet-file/src/session/fit.rs"]
+  tests:
+    rust: ["sheet-file/tests/it/fit.rs::a_column_answers_what_it_shows__feat__sheet_grid_fit_text"]
+
+- id: sheet.grid.surface
+  title: A worksheet as a surface of its own — one frame the engine draws from a scrolled window with the host's marks, the same window for a pointer, and a window moved by points over tracks of any size
+  status: implemented
+  provenance: ["sheet ADR 544", "engine ADR 1584", "sheet-grid/src/view.rs", "sheet-file/src/session/view.rs"]
+  tests:
+    rust: ["sheet-file/tests/it/surface.rs::a_frame_shows_the_window_the_host_names__feat__sheet_grid_surface"]
+
 - id: sheet.grid.virtualization
   title: Windowing touches only viewport-visible populated cells (O(visible), not O(sheet)) on a 1M-row sheet
   status: implemented

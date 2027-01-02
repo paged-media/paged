@@ -38,17 +38,25 @@ export interface GridArea {
   hPt: number;
 }
 
-/** What shows: the first row and column after the frozen ones, and the
- *  cell area. */
-export interface GridWindow extends GridArea {
+/** Where a window starts: the first row and column after the frozen ones,
+ *  and how far into them it is scrolled, in points. */
+export interface GridOrigin {
   firstRow: number;
   firstCol: number;
+  scrollX?: number;
+  scrollY?: number;
 }
+
+/** What shows: where it starts, and the cell area. */
+export interface GridWindow extends GridOrigin, GridArea {}
 
 export interface GridViewportDeps {
   /** What the window shows now, with the open edit and a drag's preview on
    *  it; null without a workbook. */
   compose(window: GridWindow): GridScene | null;
+  /** The window `from`, moved by that many points over tracks of any size;
+   *  null when the engine cannot. */
+  moved(from: GridOrigin, dxPt: number, dyPt: number): GridOrigin | null;
   /** The frame whose scene layer takes the grid while no surface is mounted. */
   frame(): string | null;
   layer(): SceneLayerSurface | null;
@@ -63,13 +71,20 @@ export interface GridViewport {
   /** The mounted surface's cell area; null without one. */
   readonly area: GridArea | null;
   readonly mounted: boolean;
-  /** Draw on a mounted surface from now on; answers its undo. */
-  mount(sink: (scene: GridScene) => void, area: GridArea): () => void;
+  /** Draw on a mounted surface from now on; answers its undo. `byPoint`:
+   *  the surface can show part of a track, so the window scrolls by points
+   *  and not by whole tracks. */
+  mount(
+    sink: (scene: GridScene) => void,
+    area: GridArea,
+    byPoint?: boolean,
+  ): () => void;
   /** Move the window so that it starts at `firstRow` / `firstCol`. */
   startAt(firstRow: number, firstCol: number): void;
   /** Move the window as little as shows `cell` whole. */
   reveal(cell: Cell): void;
-  /** How many whole tracks show; null before the first draw. */
+  /** How many whole tracks scroll past at once; null before the first
+   *  draw. */
   whole(): { rows: number; cols: number } | null;
   scroll(dRows: number, dCols: number): boolean;
   /** A wheel over the grid; false hands it on (the window is at that edge). */
@@ -85,9 +100,100 @@ export interface GridViewport {
   close(): void;
 }
 
+function sameOrigin(a: GridOrigin, b: GridOrigin): boolean {
+  return (
+    a.firstRow === b.firstRow &&
+    a.firstCol === b.firstCol &&
+    (a.scrollX ?? 0) === (b.scrollX ?? 0) &&
+    (a.scrollY ?? 0) === (b.scrollY ?? 0)
+  );
+}
+
+/** What a move of the pointer past the edge scrolls, across and down. */
+const DRAG_PT = [32, 16] as const;
+
+/** Where along one axis a window must start to show track `at` whole: null
+ *  when it does, `at` itself when the track lies before it or is cut by the
+ *  scroll, `"after"` when it lies past the far edge. */
+function startFor(
+  at: number,
+  indices: readonly number[],
+  offsets: readonly number[],
+  frozen: number,
+  sizePt: number,
+  scrolled: number,
+): number | "after" | null {
+  const i = indices.indexOf(at);
+  if (i >= 0 && i < frozen) return null;
+  const first = indices[frozen] ?? at;
+  if (at < first || (i === frozen && scrolled > 0)) return at;
+  return i >= 0 && offsets[i + 1]! <= sizePt + 1e-6 ? null : "after";
+}
+
+/** The window moved as little as shows `cell` whole and begins with a whole
+ *  track on an axis that moved. */
+export function revealed(
+  window: GridWindow,
+  vp: GridScene["viewport"],
+  cell: Cell,
+  moved: GridViewportDeps["moved"],
+): GridOrigin | null {
+  const { frozenRows = 0, frozenCols = 0 } = vp;
+  const rows = vp.rowIndices ?? [];
+  const cols = vp.colIndices ?? [];
+  const { scrollX = 0, scrollY = 0 } = window;
+  const row = startFor(
+    cell.row,
+    rows,
+    vp.yOffsets,
+    frozenRows,
+    window.hPt,
+    scrollY,
+  );
+  const col = startFor(
+    cell.col,
+    cols,
+    vp.xOffsets,
+    frozenCols,
+    window.wPt,
+    scrollX,
+  );
+  if (row === null && col === null) return null;
+  const to: Required<GridOrigin> = {
+    firstRow: window.firstRow,
+    firstCol: window.firstCol,
+    scrollX,
+    scrollY,
+  };
+  // Past the far edge: what follows the track begins where the window ends,
+  // less the part of a track that would be cut at the near edge.
+  if (row === "after") {
+    const room = window.hPt - vp.yOffsets[frozenRows]!;
+    const end = { firstRow: cell.row + 1, firstCol: to.firstCol };
+    const back = moved(end, 0, -room);
+    to.firstRow = Math.min(
+      cell.row,
+      (back?.firstRow ?? cell.row) + (back?.scrollY ? 1 : 0),
+    );
+    to.scrollY = 0;
+  } else if (row !== null) [to.firstRow, to.scrollY] = [row, 0];
+  if (col === "after") {
+    const room = window.wPt - vp.xOffsets[frozenCols]!;
+    const end = { firstRow: to.firstRow, firstCol: cell.col + 1 };
+    const back = moved(end, -room, 0);
+    to.firstCol = Math.min(
+      cell.col,
+      (back?.firstCol ?? cell.col) + (back?.scrollX ? 1 : 0),
+    );
+    to.scrollX = 0;
+  } else if (col !== null) [to.firstCol, to.scrollX] = [col, 0];
+  return to;
+}
+
 export function gridViewport(deps: GridViewportDeps): GridViewport {
   let sink: ((scene: GridScene) => void) | null = null;
   let area: GridArea | null = null;
+  let byPoint = false;
   /** The wheel's sub-step remainder in content points [x, y]. */
   let wheelCarry: [number, number] = [0, 0];
   let pending: Promise<boolean> | null = null;
@@ -126,8 +232,9 @@ export function gridViewport(deps: GridViewportDeps): GridViewport {
       return sink !== null;
     },
 
-    mount(to, size) {
+    mount(to, size, points = false) {
       sink = to;
+      byPoint = points;
       area = { wPt: Math.max(size.wPt, 0), hPt: Math.max(size.hPt, 0) };
       if (view.window) {
         view.window = { ...view.window, ...area };
@@ -146,21 +253,40 @@ export function gridViewport(deps: GridViewportDeps): GridViewport {
           ...view.window,
           firstRow: Math.max(0, firstRow),
           firstCol: Math.max(0, firstCol),
+          scrollX: 0,
+          scrollY: 0,
         };
     },
 
     reveal(cell) {
+      const { window } = view;
+      if (byPoint) {
+        // The window may have moved since the last draw.
+        const vp = window && deps.compose(window)?.viewport;
+        const next = vp && revealed(window, vp, cell, deps.moved);
+        if (next) view.window = { ...window, ...next };
+        return;
+      }
       const fits = view.whole();
-      if (!view.window || !fits) return;
-      const next = scrollToShow(view.window, fits, cell);
-      view.startAt(next.firstRow, next.firstCol);
+      if (!window || !fits) return;
+      const next = scrollToShow(window, fits, cell);
+      if (
+        next.firstRow !== window.firstRow ||
+        next.firstCol !== window.firstCol
+      )
+        view.startAt(next.firstRow, next.firstCol);
     },
 
     whole() {
       const { window, scene } = view;
-      return window && scene
-        ? fullyVisible(scene, window.wPt, window.hPt)
-        : null;
+      if (!window || !scene) return null;
+      const all = fullyVisible(scene, window.wPt, window.hPt);
+      if (!byPoint) return all;
+      // What stays is no screenful, nor is a track the scroll cuts.
+      const { frozenRows = 0, frozenCols = 0 } = scene.viewport;
+      const rows = all.rows - frozenRows - (window.scrollY ? 1 : 0);
+      const cols = all.cols - frozenCols - (window.scrollX ? 1 : 0);
+      return { rows: Math.max(1, rows), cols: Math.max(1, cols) };
     },
 
     scroll(dRows, dCols) {
@@ -179,6 +305,13 @@ export function gridViewport(deps: GridViewportDeps): GridViewport {
     wheel(dxPt, dyPt) {
       const { window, scene } = view;
       if (!window || !scene) return false;
+      const to = byPoint ? deps.moved(window, dxPt, dyPt) : null;
+      if (to) {
+        if (sameOrigin(window, to)) return false;
+        view.window = { ...window, ...to };
+        void view.draw();
+        return true;
+      }
       const vp = scene.viewport;
       // One step = the first visible row's height / column's width.
       const rowH = vp.rows > 0 ? vp.yOffsets[1] - vp.yOffsets[0] : 0;
@@ -208,6 +341,17 @@ export function gridViewport(deps: GridViewportDeps): GridViewport {
       const dRow = yPt > window.hPt ? 1 : yPt < 0 ? -1 : 0;
       const dCol = xPt > window.wPt ? 1 : xPt < 0 ? -1 : 0;
       if (dRow === 0 && dCol === 0) return null;
+      if (byPoint) {
+        const to = deps.moved(window, dCol * DRAG_PT[0], dRow * DRAG_PT[1]);
+        if (to) view.window = { ...window, ...to };
+        void view.draw();
+        const now = deps.compose(view.window!);
+        const clamp = (at: number, end: number) =>
+          Math.min(Math.max(at, 0.5), end - 0.5);
+        return (
+          now && hitCell(now, clamp(xPt, window.wPt), clamp(yPt, window.hPt))
+        );
+      }
       const vp = scene.viewport;
       const inside = (at: number, offsets: readonly number[]) =>
         Math.min(Math.max(at, 0.5), (offsets[offsets.length - 1] ?? 1) - 0.5);

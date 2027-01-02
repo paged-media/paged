@@ -52,9 +52,7 @@ import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { trustedHtml } from "@paged-media/helpers";
 import {
   About,
-  Checkbox,
   color,
-  Disclosure,
   font,
   paper,
   radius,
@@ -83,7 +81,7 @@ import {
   type GridSelection,
 } from "../../../sheet-host-model/src";
 
-import type { FindMatch } from "../engine";
+import { FindReplace } from "../surface/find-replace";
 import { GRID as M } from "../messages";
 import { isReadOnlySource } from "../source-relationship";
 import {
@@ -96,11 +94,7 @@ import {
   type CellDraft,
 } from "./grid-draft";
 import { SourceLine } from "./source-line";
-import {
-  columnLabel,
-  type SessionNotice,
-  type WorkbookSession,
-} from "../session";
+import { type SessionNotice, type WorkbookSession } from "../session";
 import {
   fillTarget,
   fullyVisible,
@@ -294,55 +288,6 @@ function makeGridView(
     }, []);
     const showError = (text: string) =>
       setNotice((prev) => ({ text, tone: "error", seq: (prev?.seq ?? 0) + 1 }));
-
-    // Find and replace in the sheet (the one home for find): Cmd+F, "Find in
-    // sheet…" and "Find & replace…" focus the field (they bump
-    // `findRequest`); Enter / Next select + reveal the next match after the
-    // active cell (in this grid AND in-frame). Replace, the match toggles
-    // and the full hit list sit under "Replace and options".
-    const [findText, setFindText] = useState("");
-    const [findStatus, setFindStatus] = useState<string | null>(null);
-    const [replacement, setReplacement] = useState("");
-    const [matchCase, setMatchCase] = useState(false);
-    const [entireCell, setEntireCell] = useState(false);
-    const [inFormulas, setInFormulas] = useState(false);
-    const [hits, setHits] = useState<FindMatch[] | null>(null);
-    const [findMsg, setFindMsg] = useState<string | null>(null);
-    const findInputRef = useRef<HTMLInputElement | null>(null);
-    useEffect(() => {
-      if (st.findRequest > 0) findInputRef.current?.focus();
-    }, [st.findRequest]);
-    const findOpts = { matchCase, entireCell, inFormulas };
-    const runFind = (backwards: boolean) => {
-      const hit = session.findNext(findText, findOpts, backwards);
-      setFindStatus(
-        hit
-          ? `${columnLabel(hit.col)}${hit.row + 1}`
-          : findText
-            ? t(M.noMatch)
-            : null,
-      );
-    };
-    const onFindAll = () => {
-      if (!findText) return;
-      const found = session.findAll(findText, findOpts, "sheet");
-      setHits(found);
-      setFindMsg(t(M.matches, { count: found.length }));
-    };
-    const onReplaceAll = () => {
-      if (!findText) return;
-      const res = session.replaceAll(findText, replacement, findOpts, "sheet");
-      setHits(null); // stale after a replace
-      setFindMsg(
-        "error" in res
-          ? res.error
-          : t(res.skipped > 0 ? M.replacedSkipped : M.replaced, {
-              occurrences: res.occurrences,
-              cells: res.replacedCells,
-              skipped: res.skipped,
-            }),
-      );
-    };
 
     // ── Formula bar (S-04) — bound to the selected cell. The bar shows the
     // cell's re-enterable INPUT (formula or literal) and commits through the
@@ -826,228 +771,12 @@ function makeGridView(
           />
         )}
 
-        {/* Find and replace in the sheet (Wave 5; the one home for find). */}
         {!embedded && (
-          <>
-            <div
-              data-grid-find
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: space[1],
-              }}
-            >
-              <input
-                ref={findInputRef}
-                data-find-input
-                data-sheet-find-needle
-                type="text"
-                value={findText}
-                placeholder={t(M.findPlaceholder)}
-                aria-label={t(M.findPlaceholder)}
-                onChange={(e) => {
-                  setFindText(e.target.value);
-                  setFindStatus(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    runFind(e.shiftKey);
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    surfaceRef.current?.focus();
-                  }
-                }}
-                className="pg-input font-mono"
-                style={{ flex: "1 1 120px", minWidth: 0 }}
-              />
-              <button
-                type="button"
-                data-find-prev
-                disabled={!findText}
-                title={findText ? t(M.prevTitle) : t(M.typeFirst)}
-                onClick={() => runFind(true)}
-                className="pg-outline-button"
-              >
-                {t(M.prev)}
-              </button>
-              <button
-                type="button"
-                data-find-next
-                disabled={!findText}
-                title={findText ? t(M.nextTitle) : t(M.typeFirst)}
-                onClick={() => runFind(false)}
-                className="pg-outline-button"
-              >
-                {t(M.next)}
-              </button>
-              <button
-                type="button"
-                data-sheet-find
-                disabled={!findText}
-                title={findText ? t(M.findAllTitle) : t(M.typeFirst)}
-                onClick={onFindAll}
-                className="pg-outline-button"
-              >
-                {t(M.findAll)}
-              </button>
-              {findStatus && (
-                <span
-                  data-find-status
-                  style={{
-                    alignSelf: "center",
-                    font: `var(--dock-text-2, 13px) ${font.sans}`,
-                    color: "var(--pg-muted-fg)",
-                  }}
-                >
-                  {findStatus}
-                </span>
-              )}
-            </div>
-            <Disclosure
-              summary={t(M.replaceOptions)}
-              data-sheet-replace-section
-              style={{ font: `var(--dock-text, 14px) ${font.sans}` }}
-              summaryStyle={{ color: color.mutedFg }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: space[1],
-                  marginTop: space[1],
-                }}
-              >
-                <input
-                  data-sheet-find-replacement
-                  type="text"
-                  value={replacement}
-                  onChange={(e) => setReplacement(e.target.value)}
-                  placeholder={t(M.replaceWith)}
-                  aria-label={t(M.replaceWith)}
-                  className="pg-input font-mono"
-                  style={{ flex: "1 1 120px", minWidth: 0 }}
-                />
-                <button
-                  type="button"
-                  data-sheet-replace-all
-                  disabled={!findText}
-                  title={findText ? t(M.replaceAllTitle) : t(M.typeFirst)}
-                  onClick={onReplaceAll}
-                  className="pg-outline-button"
-                >
-                  {t(M.replaceAll)}
-                </button>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: space[2],
-                  marginTop: space[1],
-                }}
-              >
-                {(
-                  [
-                    [
-                      "data-sheet-find-case",
-                      t(M.matchCase),
-                      matchCase,
-                      setMatchCase,
-                    ],
-                    [
-                      "data-sheet-find-entire",
-                      t(M.entireCell),
-                      entireCell,
-                      setEntireCell,
-                    ],
-                    [
-                      "data-sheet-find-formulas",
-                      t(M.inFormulas),
-                      inFormulas,
-                      setInFormulas,
-                    ],
-                  ] as const
-                ).map(([attr, label, checked, set]) => (
-                  <Checkbox
-                    key={attr}
-                    label={label}
-                    checked={checked}
-                    onChange={set}
-                    labelProps={{
-                      style: {
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 4,
-                        color: "var(--pg-fg)",
-                      },
-                    }}
-                    inputProps={{ [attr]: true }}
-                  />
-                ))}
-              </div>
-            </Disclosure>
-            {findMsg && (
-              <p
-                data-sheet-find-msg
-                role="status"
-                style={{
-                  ...note,
-                  marginTop: 0,
-                  color: "var(--pg-fg)",
-                  fontSize: "var(--dock-text, 14px)",
-                }}
-              >
-                {findMsg}
-              </p>
-            )}
-            {hits && hits.length > 0 && (
-              <ul
-                data-sheet-find-hits
-                style={{
-                  listStyle: "none",
-                  margin: 0,
-                  padding: 0,
-                  maxHeight: 160,
-                  overflowY: "auto",
-                  border: "1px solid var(--pg-border)",
-                  borderRadius: radius.sm,
-                }}
-              >
-                {hits.map((h, i) => (
-                  <li key={`${h.sheet}:${h.row}:${h.col}:${i}`}>
-                    <button
-                      type="button"
-                      data-sheet-find-hit={`${h.row}:${h.col}`}
-                      onClick={() => session.goToCell(h.sheet, h.row, h.col)}
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        textAlign: "left",
-                        font: `var(--dock-text, 14px) ${font.sans}`,
-                        color: "var(--pg-fg)",
-                        background: "none",
-                        border: "none",
-                        padding: "3px 6px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: font.mono,
-                          fontSize: "var(--dock-text-2, 13px)",
-                        }}
-                      >
-                        {columnLabel(h.col)}
-                        {h.row + 1}
-                      </span>{" "}
-                      {h.excerpt}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          <FindReplace
+            session={session}
+            request={st.findRequest}
+            onLeave={() => surfaceRef.current?.focus()}
+          />
         )}
 
         {/* Scroll controls — one row/col per step; the engine re-windows. */}

@@ -16,10 +16,8 @@ import {
   ACCESSIBLE_MAX_ROWS,
   accessibleGridOf,
 } from "../src/surface/accessible-grid";
-import {
-  makeSheetFrameSurface,
-  type FrameSurfaceSession,
-} from "../src/surface/sheet-frame-surface";
+import { makeSheetFrameSurface } from "../src/surface/sheet-frame-surface";
+import type { FrameSurfaceSession } from "../src/surface/surface-link";
 import { dataToolsStub } from "./data-tools-stub";
 
 afterEach(cleanup);
@@ -122,8 +120,6 @@ function fakeSession() {
     activeCell: () => active,
     selectCell: () => {},
     extendSelection: () => {},
-    setColumnWidth: () => ({ ok: true as const }),
-    setRowHeight: () => ({ ok: true as const }),
     selectionStats: () => null,
     cellInputAt: () => "",
     functionList: () => [],

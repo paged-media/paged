@@ -58,10 +58,12 @@ import {
 
 import type {
   CanvasClient,
+  ClientViewSurface,
   Mutation,
   ProviderTileWire,
   ResourceTilesNeededWire,
   SceneLayer,
+  ViewSurfaceOptions,
 } from "@paged-media/client";
 
 /**
@@ -147,6 +149,15 @@ export interface PagedEditor {
       texts: readonly string[],
       sizePt: number,
     ): Promise<Array<{ advance: number; ascender: number; descender: number }>>;
+  };
+
+  /** Canvases the engine draws a module's own frames on, beside the
+   *  pages' (`host.contribute.viewSurface`). */
+  viewSurfaces: {
+    open(
+      canvas: OffscreenCanvas,
+      options: ViewSurfaceOptions,
+    ): ClientViewSurface;
   };
 
   /**

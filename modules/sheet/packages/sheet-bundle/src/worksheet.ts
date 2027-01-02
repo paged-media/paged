@@ -1,0 +1,186 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The workbook itself on a surface: a worksheet that fills the editor's
+// centre and is no frame of a page (sheet ADR 546). The window scrolls by
+// points, every sheet keeps its own window and selection, and the surface
+// asks for what it shows as a view scene the host's engine draws.
+
+import { rectOf, type SelectionModel } from "./grid-nav";
+import type { ViewMarks, GridAt, SheetEngineView } from "./engine-view";
+import type { GridArea, GridOrigin, GridViewport } from "./grid-viewport";
+import type { Renumbering } from "./sheet-tabs";
+import type { GridScene, GridSelection } from "../../sheet-host-model/src";
+
+export interface Worksheets {
+  /** Show the workbook on `sink` from now on; answers its undo. */
+  showWorksheet(sink: (scene: GridScene) => void, area: GridArea): () => void;
+  /** What the surface shows, drawn: a view scene of `widthPt` by `heightPt`
+   *  points, headings included. Null without a workbook. */
+  worksheetView(
+    size: { widthPt: number; heightPt: number },
+    marks: ViewMarks,
+  ): Uint8Array | null;
+  /** The cells the surface shows, for what reads them aloud. */
+  worksheetCells(): GridScene | null;
+}
+
+export interface WorksheetDeps {
+  grid: GridViewport;
+  engine(): SheetEngineView | null;
+  sheet(): number | null;
+  /** Counts the workbooks: what was remembered is the last one's. */
+  epoch(): number;
+  selection(): {
+    model: SelectionModel;
+    areas: readonly GridSelection[];
+  } | null;
+  select(model: SelectionModel, areas: readonly GridSelection[]): void;
+  cells(window: GridOrigin & GridArea): GridScene | null;
+  failed(what: string, err: unknown): void;
+}
+
+export interface WorksheetTarget extends Worksheets {
+  readonly shown: boolean;
+  /** After every change: the window follows the active sheet. */
+  follow(): void;
+  /** The sheets have other ids. */
+  renumber(to: Renumbering): void;
+  moved(from: GridOrigin, dxPt: number, dyPt: number): GridAt | null;
+}
+
+/** Where a sheet was left. */
+interface Place {
+  origin: GridOrigin;
+  model: SelectionModel;
+  areas: readonly GridSelection[];
+}
+
+const START: GridAt = {
+  firstRow: 0,
+  firstCol: 0,
+  scrollX: 0,
+  scrollY: 0,
+};
+const A1: SelectionModel = {
+  anchor: { row: 0, col: 0 },
+  focus: { row: 0, col: 0 },
+  active: { row: 0, col: 0 },
+};
+
+export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
+  const { grid } = deps;
+  let area: GridArea | null = null;
+  let places = new Map<number, Place>();
+  /** The sheet the window is over, and the workbook it is of. */
+  let over: number | null = null;
+  let epoch = -1;
+
+  const originOf = (at: GridOrigin): GridAt => ({
+    firstRow: at.firstRow,
+    firstCol: at.firstCol,
+    scrollX: at.scrollX ?? 0,
+    scrollY: at.scrollY ?? 0,
+  });
+
+  /** Put the window over `sheet`, where it was left. */
+  const arrive = (sheet: number, size: GridArea) => {
+    over = sheet;
+    const left = places.get(sheet);
+    grid.window = { ...(left?.origin ?? START), ...size };
+    grid.scene = null;
+    const now = deps.selection();
+    // Whoever switched the sheet may have said what is selected there.
+    if (now) grid.reveal(now.model.active);
+    else deps.select(left?.model ?? A1, left?.areas ?? []);
+  };
+
+  const target: WorksheetTarget = {
+    get shown() {
+      return area !== null;
+    },
+
+    showWorksheet(sink, size) {
+      area = { ...size };
+      if (grid.window && over !== null)
+        grid.window = { ...grid.window, ...area };
+      const unmount = grid.mount(sink, area, true);
+      target.follow();
+      return () => {
+        area = null;
+        unmount();
+      };
+    },
+
+    follow() {
+      if (!area) return;
+      const sheet = deps.sheet();
+      if (epoch !== deps.epoch()) {
+        epoch = deps.epoch();
+        places = new Map();
+        over = null;
+      }
+      if (!deps.engine() || sheet === null) {
+        over = null;
+        if (grid.window) grid.close();
+        return;
+      }
+      if (over !== sheet || !grid.window) arrive(sheet, area);
+      const now = deps.selection();
+      if (now) places.set(sheet, { origin: originOf(grid.window!), ...now });
+      void grid.draw();
+    },
+
+    renumber(to) {
+      const was = [...places];
+      places = new Map();
+      for (const [id, place] of was) {
+        const at = to(id);
+        if (at !== null) places.set(at, place);
+      }
+      over = over === null ? null : to(over);
+    },
+
+    moved(from, dxPt, dyPt) {
+      const sheet = deps.sheet();
+      const scroll = deps.engine()?.scrollGrid;
+      if (sheet === null || !scroll) return null;
+      return scroll(sheet, originOf(from), dxPt, dyPt);
+    },
+
+    worksheetView(size, marks) {
+      const sheet = deps.sheet();
+      const draw = deps.engine()?.getGridView;
+      if (!draw || sheet === null || !grid.window) return null;
+      try {
+        return draw(sheet, { ...originOf(grid.window), ...size }, marks);
+      } catch (err) {
+        deps.failed("the worksheet's view", err);
+        return null;
+      }
+    },
+
+    worksheetCells() {
+      if (!grid.window) return null;
+      const scene = deps.cells(grid.window);
+      const now = deps.selection();
+      return scene && now ? { ...scene, selection: rectOf(now.model) } : scene;
+    },
+  };
+  return target;
+}

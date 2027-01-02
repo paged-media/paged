@@ -55,7 +55,13 @@
         "rendering": {
           "type": "array",
           "items": {
-            "enum": ["sceneLayer", "overlay", "hitTest", "resourceProvider"]
+            "enum": [
+              "sceneLayer",
+              "overlay",
+              "hitTest",
+              "resourceProvider",
+              "viewSurface"
+            ]
           }
         },
         "keybindings": {

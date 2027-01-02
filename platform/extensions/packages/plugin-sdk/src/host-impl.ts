@@ -137,6 +137,7 @@ import type {
   PagedEditor,
   PanelContribution,
   PluginLogger,
+  PluginCapabilities,
   PluginManifest,
   PluginMetadataEnvelope,
   SceneTreeNode,
@@ -196,6 +197,7 @@ import { createDocumentOpening } from "./document-opening.js";
 import { HOST_FEATURES } from "./host-features.js";
 import { controlBarFeatures, createControlDoors } from "./control-doors.js";
 import { createFileDoors } from "./file-doors.js";
+import { createViewSurfaces } from "./view-surfaces.js";
 import {
   createToolDoors,
   type ToolSettingsBackend,
@@ -1723,7 +1725,7 @@ export function createBundleHost(
   const hasNativeRead = (): boolean => caps?.document?.readNative === true;
   const hasNativeOpen = (): boolean => caps?.document?.openNative === true;
   const hasRendering = (
-    s: "sceneLayer" | "overlay" | "hitTest" | "resourceProvider",
+    s: NonNullable<PluginCapabilities["rendering"]>[number],
   ): boolean => caps?.rendering?.includes(s) ?? false;
   const hasAsset = (k: "fonts" | "images"): boolean =>
     caps?.assets?.includes(k) ?? false;
@@ -2514,6 +2516,11 @@ export function createBundleHost(
       return handle;
     },
     ...fileDoors,
+    ...createViewSurfaces(
+      (door, hint) => requireDeclared(hasRendering("viewSurface"), door, hint),
+      getEditor,
+      store,
+    ),
     // C-1 — the in-frame scene-layer surface. Capability-gated on
     // `rendering ∋ sceneLayer`; routes submit/clear to the editor's scene
     // channel (`getEditor().sceneLayers` → canvas-wasm submit/clear). When
@@ -5888,32 +5895,25 @@ export function createBundleHost(
   if (options?.journal) {
     // ADR 025 — DYNAMIC, not static: the door always exists (it is inert
     // without a backend), so the flag means "a real ring is wired and your
-    // entries will actually be kept". Same static-door / dynamic-backing
-    // split as contribute.schemaPanel@1 vs schemaPanel.renderer@1.
+    // entries will actually be kept", as schemaPanel.renderer@1 does.
     featureSet.add("journal@1");
   }
   if (getEditor().text) {
-    // The door always exists (it falls back to an estimate); the FEATURE
-    // flag means "a real engine shaper is wired" — a bundle probes it to
-    // decide whether to trust measured widths for cross-surface fidelity.
+    // A real engine shaper is wired: measured widths are the page's. The
+    // door always exists, and estimates without one.
     featureSet.add("text.measure@1");
   }
   if (getEditor().text?.measureMany) {
-    // D-27 — the batch door always exists (it fans out without this); the
-    // flag means the host serves a batch in ONE round-trip to its shaper.
+    // D-27 — a batch is one round trip; the door fans out without this.
     featureSet.add("text.measureStrings@1");
   }
+  if (getEditor().viewSurfaces) featureSet.add("rendering.viewSurface@1");
   if (getEditor().sceneLayers) {
-    // C-1 — a real scene channel is wired (the editor routes to the
-    // canvas-wasm submit/clear). The contribute.sceneLayer() door always
-    // exists (warns + no-ops without this); the flag tells a bundle the
-    // in-frame layer will actually render.
+    // C-1 — a real scene channel: the in-frame layer will render. The
+    // door always exists, and warns and does nothing without one.
     featureSet.add("rendering.sceneLayer@1");
     // v68 — on that channel a text item draws in the face it names
-    // (family / style / weight / italic) and `submit` reports the faces
-    // that fell back. Tied to the channel, not the engine: the worker
-    // handshake refuses an engine older than the pinned wire, so a wired
-    // channel talks to an engine that resolves faces.
+    // and `submit` reports the faces that fell back.
     featureSet.add("rendering.sceneLayer.faces@1");
   }
   // `?.` although the member is non-optional in the contract: a host

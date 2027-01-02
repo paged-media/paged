@@ -42,7 +42,7 @@ import type {
   SnapLine,
   WorkerToMain,
 } from "@paged-media/client";
-import { PROTOCOL_VERSION } from "@paged-media/client";
+import { PROTOCOL_VERSION, type AttachView } from "@paged-media/client";
 import {
   CameraBuffer,
   CAMERA_SAB_BYTES,
@@ -88,8 +88,9 @@ import {
 } from "./bytes-reply";
 import { ENGINE_TRAPPED, isEngineTrap } from "./trap";
 import { standInAsker, type StandInEngine } from "./stand-ins";
+import { serveView, type ServedView, type ViewEngine } from "./view-surface";
 
-interface CanvasWorkerInstance extends StandInEngine {
+interface CanvasWorkerInstance extends StandInEngine, ViewEngine {
   protocolVersion: number;
   handleMessage(input: string): string;
   /**
@@ -515,6 +516,7 @@ type IncomingMessage =
       cssHeight: number;
     }
   | { kind: "resizeCanvas"; dpr: number; cssWidth: number; cssHeight: number }
+  | AttachView
   | { kind: "setPasteboard"; color: string }
   | { kind: "renderPageVelloPng"; seq: number; pageId: string; dpi: number }
   | {
@@ -750,6 +752,7 @@ function onScreen(reply: WorkerToMain): boolean {
  *  a fresh document re-lays the renderer; a change repaints the pages it
  *  names (all of them when it names none). A change of a document not on
  *  screen drops its tiles, which are drawn again when it is. */
+let view: ServedView | null = null;
 const standIns = standInAsker((message) =>
   (self as unknown as DedicatedWorkerGlobalScope).postMessage(message),
 );
@@ -757,6 +760,7 @@ const standIns = standInAsker((message) =>
 function applyReplyEffects(reply: WorkerToMain): void {
   const switched = syncActiveDocument();
   if (reply.kind === "fontRegistryCleared") standIns.forget();
+  if (reply.kind === "fontRegistered") view?.redraw();
   if (worker) standIns.ask(worker);
   if (!onScreen(reply)) {
     offScreenEffects(reply, reply.doc!);
@@ -1324,6 +1328,24 @@ async function dispatch(data: IncomingMessage): Promise<void> {
     await attachRenderer(data.canvas, data.dpr, data.cssWidth, data.cssHeight);
     return;
   }
+  if (data.kind === "attachView") {
+    await initPromise;
+    view?.end();
+    view = await serveView(data, {
+      engine: () => (engineTrap === null ? worker : null),
+      adapter: () => webgpuAdapterAvailable("a worksheet cannot be shown"),
+      threw: (err) => {
+        if (isEngineTrap(err)) {
+          haltEngine(err);
+          postEngineTrap(null);
+        } else console.warn("view surface:", err);
+      },
+      drawn: () => {
+        if (worker) standIns.ask(worker);
+      },
+    });
+    return;
+  }
   if (data.kind === "direct") {
     await initPromise;
     if (!worker) {
@@ -1527,12 +1549,14 @@ async function dispatch(data: IncomingMessage): Promise<void> {
  * render. (A device or renderer failure after a granted adapter still
  * binds the canvas; that case is left to the GPU surface itself.)
  */
-async function webgpuAdapterAvailable(): Promise<boolean> {
+async function webgpuAdapterAvailable(
+  without = "the canvas renders on the CPU",
+): Promise<boolean> {
   const gpu = (
     navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }
   ).gpu;
   if (!gpu) {
-    console.warn("WebGPU: not available; the canvas renders on the CPU");
+    console.warn(`WebGPU: not available; ${without}`);
     return false;
   }
   try {
@@ -1540,7 +1564,7 @@ async function webgpuAdapterAvailable(): Promise<boolean> {
   } catch {
     // A throwing `requestAdapter` is no adapter, as a null one is.
   }
-  console.warn("WebGPU: no adapter; the canvas renders on the CPU");
+  console.warn(`WebGPU: no adapter; ${without}`);
   return false;
 }
 

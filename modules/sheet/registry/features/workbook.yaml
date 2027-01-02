@@ -20,6 +20,7 @@
     rust:
       - "sheet-file/tests/it/sheets.rs::a_moved_sheet_takes_everything_with_it"
       - "sheet-file/tests/it/sheets.rs::a_move_is_taken_back_by_a_move"
+      - "sheet-file/src/objects/tests.rs::a_command_moves_a_sheet_and_says_what_number_each_has"
       - "sheet-xlsx/src/sheet_package_tests.rs::a_move_renumbers_what_the_workbook_counts"
 
 - id: sheet.workbook.duplicate
@@ -31,6 +32,7 @@
       - "sheet-file/tests/it/sheets.rs::a_copy_has_everything_the_sheet_has"
       - "sheet-file/tests/it/sheets.rs::a_copy_is_taken_back_by_its_deletion"
       - "sheet-file/tests/it/sheets.rs::a_sheet_that_cannot_be_copied_whole_is_refused"
+      - "sheet-file/src/objects/tests.rs::a_command_copies_a_sheet_and_names_the_copy"
 
 - id: sheet.workbook.delete
   title: A sheet is deleted with its charts and parts; what referred to it reads #REF!, chart series included
@@ -48,3 +50,4 @@
   tests:
     rust:
       - "sheet-file/tests/it/sheets.rs::print_areas_are_set_replaced_and_cleared"
+      - "sheet-file/src/objects/tests.rs::commands_set_and_clear_what_a_sheet_prints"

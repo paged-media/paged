@@ -164,6 +164,7 @@ export type {
   ExitEditContextOptions,
 } from "./context-exit.js";
 
+export type * from "./view-surface.js";
 export type {
   BundleHost,
   StringsSurface,

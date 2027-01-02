@@ -114,6 +114,7 @@ import type { DocumentSurface } from "./host-document.js";
 import type { DocumentsDoor } from "./open-documents.js";
 import type { ControlBarDoors } from "./host-control-bar.js";
 import type { FileDoors } from "./host-files.js";
+import type { ViewSurfaceDoors } from "./view-surface.js";
 import type { OpenPanelOptions } from "./host-shell.js";
 import type { PluginManifest, WasmArtifact } from "./manifest.js";
 import type { SchemaPanelContribution } from "./panel-schema.js";
@@ -298,13 +299,13 @@ export interface MenuContribution {
    *  and its path ("Sheet" for a row the path calls "Spreadsheets"). */
   aliases?: readonly string[];
   /** The paths this entry had before it moved, slash-separated as `path`.
-   *  Each stays a search alias, and a host profile or feature set that
-   *  names the old `menu:` id is read as this entry for the deprecation
-   *  window the host publishes. */
+   *  Each stays a search alias, and for the deprecation window the host
+   *  publishes, a profile naming the old `menu:` id means this entry. */
   formerPaths?: readonly string[];
 }
 
-export interface ContributionSurface extends ControlBarDoors, FileDoors {
+export interface ContributionSurface
+  extends ControlBarDoors, FileDoors, ViewSurfaceDoors {
   tool(contribution: ToolContribution): Disposable;
   panel(contribution: PanelContribution): Disposable;
   /**
@@ -1206,8 +1207,7 @@ export interface SelectionSurface {
   /** Select as a click does: the host's selection AND the selection box
    *  drawn around it follow. Resolves the ids the engine applied. */
   set(ids: ElementId[], mode?: SelectionMode): Promise<ElementId[]>;
-  /** Hear each change of the selection, also the one another document
-   *  brings as it comes on screen (extensions ADR 1117). */
+  /** Each change, also when another document comes on screen (ADR 1117). */
   onDidChange(listener: (ids: ElementId[]) => void): Disposable;
 }
 

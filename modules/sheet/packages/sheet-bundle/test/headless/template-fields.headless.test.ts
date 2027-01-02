@@ -457,4 +457,36 @@ describe.skipIf(!ENGINE_BUILT)("paged.sheet layout commands (plan G4)", () => {
       }),
     ).rejects.toThrow(/invalidValue/);
   });
+
+  it("duplicateSheet / moveSheet / setPrintArea / clearPrintArea — one undo step each", async () => {
+    covers(
+      "command:media.paged.sheet.command.duplicateSheet",
+      "command:media.paged.sheet.command.moveSheet",
+      "command:media.paged.sheet.command.setPrintArea",
+      "command:media.paged.sheet.command.clearPrintArea",
+    );
+    await openBook(env);
+    const run = (name: string, args: unknown) =>
+      env.objects.invoke(`${C}.${name}` as never, args);
+    const sheets = () => value(env, `${P}/workbook/main`, "sheets");
+    const printed = () => run("place", { source: "printArea", ref: "book" });
+    expect(await run("duplicateSheet", { sheet: "book" })).toBe(
+      `${P}/sheet/book%20(2)`,
+    );
+    await run("moveSheet", { sheet: "book (2)", to: 0 });
+    expect(await sheets()).toEqual(["book (2)", "book"]);
+    await env.undo();
+    await env.settle();
+    expect(await sheets()).toEqual(["book", "book (2)"]);
+    await env.undo();
+    await env.settle();
+    expect(await sheets()).toEqual(["book"]);
+
+    await run("setPrintArea", { sheet: "book", ranges: ["A1:B2"] });
+    await run("clearPrintArea", { sheet: "book" });
+    await expect(printed()).rejects.toThrow(/has no print area/);
+    await env.undo();
+    await env.settle();
+    expect(await printed()).toMatchObject({ frames: [expect.any(String)] });
+  });
 });

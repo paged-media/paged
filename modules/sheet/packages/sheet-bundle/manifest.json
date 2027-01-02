@@ -325,6 +325,67 @@
           }
         },
         {
+          "id": "media.paged.sheet.command.duplicateSheet",
+          "title": "Duplicate sheet",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              }
+            }
+          },
+          "result": {
+            "kind": "text"
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.moveSheet",
+          "title": "Move sheet",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "number",
+                "integer": true
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.setPrintArea",
+          "title": "Set the print area",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              },
+              "ranges": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.sheet.command.clearPrintArea",
+          "title": "Clear the print area",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "sheet": {
+                "kind": "text"
+              }
+            }
+          }
+        },
+        {
           "id": "media.paged.sheet.command.insertRows",
           "title": "Insert rows",
           "args": {

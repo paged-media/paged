@@ -1,0 +1,171 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The two halves of a view surface (engine ADR 1584) over a real port: which
+// frame shows, and what a lost device does.
+
+import { expect, test } from "bun:test";
+
+import { CanvasClient, type AttachView } from "@paged-media/client";
+
+import {
+  serveView,
+  type ServedView,
+  type ViewEngine,
+} from "../../../src/worker/view-surface";
+
+/** An engine whose device can be taken away. */
+function fakeEngine(adapters: { granted: boolean }) {
+  const shown: number[] = [];
+  const sizes: number[][] = [];
+  let lost = false;
+  const engine: ViewEngine & { shown: number[]; sizes: number[][] } = {
+    shown,
+    sizes,
+    initView: async () => true,
+    resizeView: (w, h) => sizes.push([w, h]),
+    presentView: (scene) => {
+      if (scene[0] === 255) throw new Error("no scene");
+      if (!lost) shown.push(scene[0]!);
+      return !lost;
+    },
+    viewLostReason: () => (lost ? "destroyed" : undefined),
+    recoverView: async () => {
+      if (adapters.granted) lost = false;
+      return adapters.granted;
+    },
+    closeView: () => shown.push(-1),
+    simulateViewLoss: () => (lost = true),
+  };
+  return engine;
+}
+
+function open(
+  engine: ViewEngine | null,
+  options: { adapter?: boolean; onLost?: (why: string) => void } = {},
+) {
+  let served: Promise<ServedView | null> = Promise.resolve(null);
+  const threw: unknown[] = [];
+  let drawn = 0;
+  // The worker, without one: the message arrives with its port.
+  const worker = {
+    postMessage: (attach: AttachView) => {
+      served = serveView(attach, {
+        engine: () => engine,
+        adapter: async () => options.adapter ?? true,
+        threw: (err) => threw.push(err),
+        drawn: () => drawn++,
+      });
+    },
+  };
+  const openView = CanvasClient.prototype.openView;
+  const surface = openView.call(
+    { core: { worker } } as never,
+    {} as OffscreenCanvas,
+    { width: 800, height: 600, onLost: options.onLost ?? (() => {}) },
+  );
+  return { surface, threw, served: () => served, drawn: () => drawn };
+}
+
+const frame = (n: number, width = 800) => ({
+  scene: new Uint8Array([n]),
+  width,
+  height: 600,
+  zoom: 1,
+  dpr: 2,
+});
+
+test("a frame shows, and of those that wait only the newest", async () => {
+  const engine = fakeEngine({ granted: true });
+  const { surface, drawn } = open(engine);
+  expect(await surface.opened).toBe("ready");
+  const results = await Promise.all(
+    [1, 2, 3, 4].map((n) => surface.draw(frame(n))),
+  );
+  expect(results).toEqual([true, false, false, true]);
+  expect(engine.shown).toEqual([1, 4]);
+  expect(drawn()).toBe(2);
+  surface.dispose();
+});
+
+test("a frame of another size resizes the surface once", async () => {
+  const engine = fakeEngine({ granted: true });
+  const { surface } = open(engine);
+  await surface.draw(frame(1));
+  await surface.draw(frame(2, 1000));
+  await surface.draw(frame(3, 1000));
+  expect(engine.sizes).toEqual([[1000, 600]]);
+  surface.dispose();
+});
+
+test("a face that arrives draws the last frame again", async () => {
+  const engine = fakeEngine({ granted: true });
+  const { surface, served } = open(engine);
+  await surface.draw(frame(7));
+  (await served())!.redraw();
+  expect(engine.shown).toEqual([7, 7]);
+  surface.dispose();
+});
+
+test("a lost device is replaced without the module noticing", async () => {
+  const engine = fakeEngine({ granted: true });
+  const lost: string[] = [];
+  const { surface } = open(engine, { onLost: (why) => lost.push(why) });
+  await surface.draw(frame(1));
+  surface.loseDevice(false);
+  expect(await surface.draw(frame(2))).toBe(true);
+  expect(engine.shown.at(-1)).toBe(2);
+  expect(lost).toEqual([]);
+  surface.dispose();
+});
+
+test("with no other device it says so once, and a retry shows the newest frame", async () => {
+  const adapters = { granted: false };
+  const engine = fakeEngine(adapters);
+  const lost: string[] = [];
+  const { surface } = open(engine, { onLost: (why) => lost.push(why) });
+  await surface.draw(frame(1));
+  engine.simulateViewLoss!();
+  expect(await surface.draw(frame(2))).toBe(false);
+  expect(await surface.draw(frame(3))).toBe(false);
+  expect(lost).toEqual(["destroyed"]);
+  expect(await surface.retry()).toBe(false);
+  adapters.granted = true;
+  expect(await surface.retry()).toBe(true);
+  expect(engine.shown).toEqual([1, 3]);
+  surface.dispose();
+});
+
+test("it says why there is no surface", async () => {
+  const none = open(fakeEngine({ granted: true }), { adapter: false }).surface;
+  expect(await none.opened).toBe("unsupported");
+  expect(await none.draw(frame(1))).toBe(false);
+  expect(await open({}).surface.opened).toBe("engine");
+  expect(await open(null).surface.opened).toBe("engine");
+});
+
+test("a scene the engine cannot read is reported and the next one shows", async () => {
+  const engine = fakeEngine({ granted: true });
+  const { surface, threw } = open(engine);
+  expect(await surface.draw(frame(255))).toBe(false);
+  expect(threw).toHaveLength(1);
+  expect(await surface.draw(frame(1))).toBe(true);
+  surface.dispose();
+  expect(await surface.draw(frame(2))).toBe(false);
+});

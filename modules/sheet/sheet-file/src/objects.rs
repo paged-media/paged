@@ -54,7 +54,7 @@ use crate::session::{SessionError, SheetSession};
 pub use commands::{command, is_command, Ran};
 pub use place::{place, Ask, Place, Sizing, View};
 pub use styles::{needs, Needs, StyleRefs};
-pub use write::{write, Op, Region, Written};
+pub use write::{write, Op, Region, Renumbered, Written};
 
 /// The id of the document's one workbook.
 pub const WORKBOOK: &str = "main";

@@ -1,0 +1,911 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The cells of a sheet with everything a pointer and the keys do to them.
+
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+
+import { FieldTextarea } from "@paged-media/panel-kit";
+import type { FrameSurfaceProps } from "@paged-media/plugin-api";
+
+import {
+  DEFAULT_HEADING_STYLE,
+  applyCompletion,
+  colAt,
+  completionTokenAt,
+  hitCell,
+  rowAt,
+  matchFunctions,
+  a1OfRange,
+  MAX_COL,
+  MAX_ROW,
+  a1OfCell,
+  rowHeadingWidthPt,
+  type FunctionEntry,
+  type GridScene,
+  type GridSelection,
+} from "../../../sheet-host-model/src";
+import { AccessibleGrid, accessibleGridOf } from "./accessible-grid";
+import { CanvasCells } from "./canvas-cells";
+import { CellChrome } from "./cell-chrome";
+import { cycleAbsolute, refEndingAt, refInsertable } from "./formula-refs";
+import { boundaryNear, cellRect, trackAt } from "./grid-geometry";
+import { OverlayScrollbars } from "./overlay-scrollbars";
+import {
+  EDITOR_FONT_PT,
+  useSessionView,
+  type CellsProps,
+  type FrameSurfaceSession,
+  type SurfaceLink,
+  editors,
+} from "./surface-link";
+
+/** How far the whole cells of a window reach inside a `w × h` pt cell
+ *  area, as "w,h" (a partly shown last column or row does not count). */
+export function wholeCellsPt(scene: GridScene, w: number, h: number): string {
+  const fit = (offsets: number[], room: number) => {
+    let last = 0;
+    for (const o of offsets) if (o <= room + 0.01) last = o;
+    return last;
+  };
+  return `${fit(scene.viewport.xOffsets, w)},${fit(scene.viewport.yOffsets, h)}`;
+}
+
+/** The tracks a heading's edge at `at` sizes: all that are selected when it
+ *  is one of them and they are selected whole, else itself. */
+function tracksOf(
+  axis: "col" | "row",
+  at: number,
+  areas: readonly GridSelection[],
+): [number, number] {
+  for (const a of areas) {
+    const [whole, first, count] =
+      axis === "col"
+        ? [a.rows > MAX_ROW, a.anchorCol, a.cols]
+        : [a.cols > MAX_COL, a.anchorRow, a.rows];
+    if (whole && at >= first && at < first + count)
+      return [first, first + count - 1];
+  }
+  return [at, at];
+}
+
+/** How long a window has rested when its cells are read for what is read
+ *  aloud, in milliseconds. */
+const RESTED_MS = 120;
+
+/** A worksheet's scene says where its cells are; what they show is read when
+ *  the window rests. */
+function useRestedCells(
+  session: FrameSurfaceSession,
+  scene: GridScene | null,
+  on: boolean,
+): GridScene | null {
+  const [cells, setCells] = useState<GridScene | null>(null);
+  const where = useRef("");
+  useEffect(() => {
+    if (!on || !scene) return;
+    const { frozenRows = 0, frozenCols = 0, ...vp } = scene.viewport;
+    const at = [
+      vp.firstRow,
+      vp.firstCol,
+      vp.yOffsets[frozenRows + 1],
+      vp.xOffsets[frozenCols + 1],
+    ].join();
+    const moved = where.current !== at;
+    where.current = at;
+    const read = () => setCells(session.worksheetCells());
+    const timer = setTimeout(read, moved ? RESTED_MS : 0);
+    return () => clearTimeout(timer);
+  }, [session, scene, on]);
+  return cells;
+}
+
+/** The font the cell being typed into has. */
+function fontOf(session: FrameSurfaceSession) {
+  const style = session.styleAtTarget();
+  if (!style) return null;
+  const size = style.fontSize ?? EDITOR_FONT_PT;
+  const look = `${style.italic ? "italic " : ""}${style.bold ? "bold " : ""}`;
+  const face = style.fontName ? `"${style.fontName}", ` : "";
+  return { size, css: `${look}${size}px ${face}sans-serif` };
+}
+
+export interface GridSurfaceProps extends FrameSurfaceProps {
+  link: SurfaceLink;
+  /** The grid is a worksheet, which is no frame of a page and has no way
+   *  out: what draws its cells. */
+  worksheet?: ComponentType<CellsProps>;
+}
+
+export function SheetFrameSurfaceView({
+  link,
+  worksheet,
+  ...props
+}: GridSurfaceProps) {
+  const session = link.session;
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const Cells = worksheet ?? CanvasCells;
+  const standsAlone = worksheet !== undefined;
+  const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  const [scene, setScene] = useState<GridScene | null>(null);
+  const edit = useSessionView(session, () => session.cellEditState());
+  // The accessible grid's state: the active cell, the selected areas and
+  // the sheet's name (accessible-grid.tsx).
+  const gridId = useId();
+  const cellsView = useSessionView(session, () => {
+    const st = session.state();
+    return {
+      active: session.activeCell(),
+      areas: session.selectionAreas(),
+      sheet: session.sheets().find((x) => x.id === st.activeSheet)?.name,
+    };
+  });
+  // Sheet ADR 517 — what sits on the cells: the active cell's input
+  // message and list, the AutoFilter's buttons, the invalid-data circles.
+  const data = useSessionView(session, () => ({
+    prompt: session.cellPrompt(),
+    listOpen: session.validationListOpen(),
+    filter: session.filterButtons(),
+    circles: session.invalidCircles(),
+  }));
+  const [listIndex, setListIndex] = useState(0);
+  const [completion, setCompletion] = useState<{
+    items: FunctionEntry[];
+    index: number;
+  } | null>(null);
+  const composing = useRef(false);
+  const gesture = useRef<
+    | { kind: "cells" }
+    | {
+        kind: "ref";
+        start: number;
+        end: number;
+        anchor: { row: number; col: number };
+      }
+    | {
+        kind: "resize-col";
+        index: number;
+        col: number;
+        from: number;
+        startPt: number;
+        widthPt: number;
+      }
+    | {
+        kind: "resize-row";
+        index: number;
+        row: number;
+        from: number;
+        startPt: number;
+        heightPt: number;
+      }
+    | { kind: "heading-col"; anchor: number }
+    | { kind: "heading-row"; anchor: number }
+    | null
+  >(null);
+  const [cursor, setCursor] = useState<"cell" | "move" | "crosshair">("cell");
+  const lastDrag = useRef<[number, number] | null>(null);
+  const autoScroll = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopAutoScroll = () => {
+    if (autoScroll.current !== null) clearInterval(autoScroll.current);
+    autoScroll.current = null;
+  };
+  useEffect(() => stopAutoScroll, []);
+  // Entering: the grid fades in over the page's table (180 ms; none with
+  // reduced motion), so the switch from page to grid is not a jump.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (standsAlone || !el || typeof el.animate !== "function") return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 180,
+      easing: "ease-out",
+    });
+  }, [standsAlone]);
+  const [resizeGhost, setResizeGhost] = useState<{
+    axis: "col" | "row";
+    at: number;
+  } | null>(null);
+  const headW = rowHeadingWidthPt(scene?.viewport.firstRow ?? 0);
+  const headH = DEFAULT_HEADING_STYLE.colHeightPt;
+
+  useEffect(() => {
+    const area = { wPt: props.widthPt - headW, hPt: props.heightPt - headH };
+    return standsAlone
+      ? session.showWorksheet(setScene, area)
+      : session.attachFrameSurface(setScene, area);
+  }, [session, standsAlone, props.widthPt, props.heightPt, headW, headH]);
+  const rested = useRestedCells(session, scene, standsAlone);
+
+  useEffect(() => {
+    const el = editorRef.current;
+    if (el) editors.set(link, el);
+    el?.focus({ preventScroll: true });
+    return () => {
+      if (editors.get(link) === el) editors.delete(link);
+    };
+  }, [link]);
+
+  // The text field follows the open edit (the formula bar may change it).
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    const text = edit?.text ?? "";
+    if (el.value !== text) el.value = text;
+    // (The suggestion list only shows while an edit is open.)
+  }, [edit]);
+
+  // ── pointer ─────────────────────────────────────────────────────────
+
+  const contentPoint = (clientX: number, clientY: number) =>
+    props.toContentPt(clientX, clientY);
+
+  const insertRef = (
+    row: number,
+    col: number,
+    extend?: { row: number; col: number },
+  ) => {
+    const el = editorRef.current;
+    if (!el || !edit) return;
+    const text = el.value;
+    const g = gesture.current;
+    let start: number;
+    let end: number;
+    if (g && g.kind === "ref") {
+      start = g.start;
+      end = g.end;
+    } else {
+      const caret = el.selectionEnd ?? text.length;
+      const prior = refEndingAt(text, caret);
+      start = prior ? prior.start : caret;
+      end = caret;
+    }
+    const anchor = extend ?? { row, col };
+    const ref = a1OfRange(
+      Math.min(anchor.row, row),
+      Math.min(anchor.col, col),
+      Math.max(anchor.row, row),
+      Math.max(anchor.col, col),
+    );
+    const next = text.slice(0, start) + ref + text.slice(end);
+    el.value = next;
+    const caret = start + ref.length;
+    el.setSelectionRange(caret, caret);
+    session.setCellEditText(next);
+    gesture.current = { kind: "ref", start, end: caret, anchor };
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); // keep the caret in the cell editor
+    editorRef.current?.focus({ preventScroll: true });
+    const p = contentPoint(e.clientX, e.clientY);
+    if (!p || !scene) return;
+    const [x, y] = p;
+    const vp = scene.viewport;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    // The select-all corner.
+    if (x < headW && y < headH) {
+      if (edit) session.commitCellEdit();
+      session.selectCell(0, 0);
+      session.extendSelection(MAX_ROW, MAX_COL);
+      return;
+    }
+    // Column headings: a border resizes, a heading selects its column.
+    if (y < headH) {
+      const b = boundaryNear(vp.xOffsets, x - headW);
+      if (b > 0) {
+        gesture.current = {
+          kind: "resize-col",
+          index: b - 1,
+          col: colAt(vp, b - 1),
+          from: vp.xOffsets[b - 1]!,
+          startPt: x,
+          widthPt: vp.xOffsets[b]! - vp.xOffsets[b - 1]!,
+        };
+        setResizeGhost({ axis: "col", at: headW + vp.xOffsets[b]! });
+        return;
+      }
+      const i = trackAt(vp.xOffsets, x - headW);
+      if (i < 0) return;
+      if (edit) session.commitCellEdit();
+      const col = colAt(vp, i);
+      const active = session.activeCell();
+      if (e.shiftKey && active) {
+        session.extendSelection(MAX_ROW, col);
+      } else {
+        session.selectCell(0, col);
+        session.extendSelection(MAX_ROW, col);
+      }
+      gesture.current = {
+        kind: "heading-col",
+        anchor: e.shiftKey && active ? active.col : col,
+      };
+      return;
+    }
+    // Row headings likewise.
+    if (x < headW) {
+      const b = boundaryNear(vp.yOffsets, y - headH);
+      if (b > 0) {
+        gesture.current = {
+          kind: "resize-row",
+          index: b - 1,
+          row: rowAt(vp, b - 1),
+          from: vp.yOffsets[b - 1]!,
+          startPt: y,
+          heightPt: vp.yOffsets[b]! - vp.yOffsets[b - 1]!,
+        };
+        setResizeGhost({ axis: "row", at: headH + vp.yOffsets[b]! });
+        return;
+      }
+      const i = trackAt(vp.yOffsets, y - headH);
+      if (i < 0) return;
+      if (edit) session.commitCellEdit();
+      const row = rowAt(vp, i);
+      const active = session.activeCell();
+      if (e.shiftKey && active) {
+        session.extendSelection(row, MAX_COL);
+      } else {
+        session.selectCell(row, 0);
+        session.extendSelection(row, MAX_COL);
+      }
+      gesture.current = {
+        kind: "heading-row",
+        anchor: e.shiftKey && active ? active.row : row,
+      };
+      return;
+    }
+    const cx = x - headW;
+    const cy = y - headH;
+    // A formula being typed: a click puts the cell's reference in it.
+    const el = editorRef.current;
+    if (
+      edit &&
+      el &&
+      edit.text.startsWith("=") &&
+      refInsertable(el.value, el.selectionEnd ?? el.value.length)
+    ) {
+      const hit = hitCell(scene, cx, cy);
+      if (hit) {
+        gesture.current = null;
+        insertRef(hit.row, hit.col);
+        return;
+      }
+    }
+    gesture.current = { kind: "cells" };
+    // Excel: Ctrl (Option on a Mac) while dragging the border copies.
+    session.pointerDownInFrame(cx, cy, {
+      shift: e.shiftKey,
+      copy: e.ctrlKey || e.altKey,
+      // Ctrl-click (Cmd-click on a Mac) adds an area.
+      add: e.metaKey || (e.ctrlKey && !e.altKey),
+    });
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    const p = contentPoint(e.clientX, e.clientY);
+    if (!g && p && scene && p[0] >= headW && p[1] >= headH) {
+      // The pointer says what a press would grab (Excel's move grip on
+      // the selection border, the fill handle's crosshair).
+      const grab = session.grabAt(p[0] - headW, p[1] - headH);
+      const next =
+        grab === "move" ? "move" : grab === "fill" ? "crosshair" : "cell";
+      if (next !== cursor) setCursor(next);
+    }
+    if (!g || !p || !scene) return;
+    const [x, y] = p;
+    const vp = scene.viewport;
+    if (g.kind === "resize-col") {
+      setResizeGhost({ axis: "col", at: Math.max(headW + g.from + 2, x) });
+      return;
+    }
+    if (g.kind === "resize-row") {
+      setResizeGhost({ axis: "row", at: Math.max(headH + g.from + 2, y) });
+      return;
+    }
+    if (g.kind === "heading-col") {
+      const i = trackAt(vp.xOffsets, x - headW);
+      if (i >= 0) {
+        session.selectCell(0, g.anchor);
+        session.extendSelection(MAX_ROW, colAt(vp, i));
+      }
+      return;
+    }
+    if (g.kind === "heading-row") {
+      const i = trackAt(vp.yOffsets, y - headH);
+      if (i >= 0) {
+        session.selectCell(g.anchor, 0);
+        session.extendSelection(rowAt(vp, i), MAX_COL);
+      }
+      return;
+    }
+    if (g.kind === "ref") {
+      const hit = hitCell(scene, x - headW, y - headH);
+      if (hit) insertRef(hit.row, hit.col, g.anchor);
+      return;
+    }
+    session.pointerMoveInFrame(x - headW, y - headH);
+    // Past the cell area's edge the window keeps scrolling while the
+    // pointer stays there (Excel's auto-scroll).
+    lastDrag.current = [x - headW, y - headH];
+    const outside =
+      x - headW < 0 || y - headH < 0 || x > props.widthPt || y > props.heightPt;
+    if (outside && autoScroll.current === null) {
+      autoScroll.current = setInterval(() => {
+        const at = lastDrag.current;
+        if (!at || gesture.current?.kind !== "cells") return;
+        session.pointerMoveInFrame(at[0], at[1]);
+      }, 70);
+    } else if (!outside) stopAutoScroll();
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    gesture.current = null;
+    stopAutoScroll();
+    if (!g) return;
+    const p = contentPoint(e.clientX, e.clientY);
+    if (g.kind === "resize-col") {
+      setResizeGhost(null);
+      if (!p) return;
+      const widthPt = Math.max(2, p[0] - headW - g.from);
+      const at = tracksOf("col", g.col, session.selectionAreas());
+      session.sizeTracks("col", ...at, widthPt);
+      return;
+    }
+    if (g.kind === "resize-row") {
+      setResizeGhost(null);
+      if (!p) return;
+      const heightPt = Math.max(2, p[1] - headH - g.from);
+      const at = tracksOf("row", g.row, session.selectionAreas());
+      session.sizeTracks("row", ...at, heightPt);
+      return;
+    }
+    if (g.kind === "cells" && p)
+      session.pointerUpInFrame(p[0] - headW, p[1] - headH);
+  };
+
+  const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const p = contentPoint(e.clientX, e.clientY);
+    if (!p || !scene) return;
+    const [x, y] = p;
+    const vp = scene.viewport;
+    // A double-click on a heading's edge fits the column or row to what it
+    // shows.
+    const fit = (axis: "col" | "row", track: number) => {
+      const at = tracksOf(axis, track, session.selectionAreas());
+      void session.autoFit(axis, ...at);
+    };
+    if (y < headH && x >= headW) {
+      const b = boundaryNear(vp.xOffsets, x - headW);
+      if (b > 0) fit("col", colAt(vp, b - 1));
+      return;
+    }
+    if (x < headW && y >= headH) {
+      const b = boundaryNear(vp.yOffsets, y - headH);
+      if (b > 0) fit("row", rowAt(vp, b - 1));
+      return;
+    }
+    if (x < headW || y < headH) return;
+    // A double-click on a cell edits it in place, from its input.
+    if (!edit) session.beginCellEdit(null, "edit");
+    requestAnimationFrame(() => {
+      const el = editorRef.current;
+      if (el) el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
+
+  // ── keys and text ───────────────────────────────────────────────────
+
+  const updateCompletion = (text: string, caret: number) => {
+    if (!text.startsWith("=")) return setCompletion(null);
+    const token = completionTokenAt(text, caret);
+    if (token.text.length === 0 || /[0-9$]/.test(token.text[0]!))
+      return setCompletion(null);
+    const items = matchFunctions(session.functionList(), token.text).slice(
+      0,
+      8,
+    );
+    setCompletion(items.length > 0 ? { items, index: 0 } : null);
+  };
+
+  const acceptCompletion = (name: string) => {
+    const el = editorRef.current;
+    if (!el) return;
+    const token = completionTokenAt(
+      el.value,
+      el.selectionEnd ?? el.value.length,
+    );
+    const { value, caret } = applyCompletion(el.value, token, name);
+    el.value = value;
+    el.setSelectionRange(caret, caret);
+    session.setCellEditText(value);
+    setCompletion(null);
+  };
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (composing.current || e.nativeEvent.isComposing) return;
+    const el = e.currentTarget;
+    const open = session.cellEditState();
+    // An open validation list owns the arrows, Enter and Esc.
+    const listItems = data.listOpen ? (data.prompt?.items ?? null) : null;
+    if (!open && listItems && listItems.length > 0) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const n = listItems.length;
+        setListIndex((listIndex + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        session.chooseListItem(
+          listItems[Math.min(listIndex, listItems.length - 1)]!,
+        );
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        session.openCellDropdown(false);
+        return;
+      }
+    }
+    // The suggestion list owns the arrows, Tab and Enter while it shows.
+    if (open && completion) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const n = completion.items.length;
+        const d = e.key === "ArrowDown" ? 1 : n - 1;
+        setCompletion({ ...completion, index: (completion.index + d) % n });
+        return;
+      }
+      if (e.key === "Tab" || e.key === "Enter") {
+        e.preventDefault();
+        acceptCompletion(completion.items[completion.index]!.name);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setCompletion(null);
+        return;
+      }
+    }
+    if (open) {
+      // F4 cycles $ in the reference at the caret.
+      if (e.key === "F4") {
+        e.preventDefault();
+        const r = cycleAbsolute(el.value, el.selectionEnd ?? el.value.length);
+        if (r) {
+          el.value = r.text;
+          el.setSelectionRange(r.caret, r.caret);
+          session.setCellEditText(r.text);
+        }
+        return;
+      }
+      // Alt+Enter is a line break inside the cell.
+      if (e.key === "Enter" && e.altKey) {
+        e.preventDefault();
+        const s = el.selectionStart ?? el.value.length;
+        const t =
+          el.value.slice(0, s) + "\n" + el.value.slice(el.selectionEnd ?? s);
+        el.value = t;
+        el.setSelectionRange(s + 1, s + 1);
+        session.setCellEditText(t);
+        return;
+      }
+      // In "edit" mode (F2, a double-click) the arrows move the caret.
+      const caretKey =
+        open.mode === "edit" &&
+        [
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+          "Home",
+          "End",
+        ].includes(e.key);
+      const commitKey = [
+        "Enter",
+        "Tab",
+        "Escape",
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "ArrowDown",
+      ].includes(e.key);
+      if (caretKey || !commitKey) {
+        // Ordinary typing and caret moves are the text field's.
+        if (e.key.length !== 1 || !(e.metaKey || e.ctrlKey)) return;
+      }
+      session.setCellEditText(el.value);
+      gesture.current = null;
+      if (session.handleGridKey(e)) e.preventDefault();
+      return;
+    }
+    // No edit open: Esc leaves full screen, else the frame (Excel's
+    // second Esc; one level per press).
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (standsAlone) session.handleGridKey(e);
+      else if (props.presentation === "fullscreen")
+        props.requestPresentation("frame");
+      else props.exit({ commit: true });
+      return;
+    }
+    // A printable key starts an edit through the text field (input event).
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) return;
+    if (e.key === "F2") {
+      e.preventDefault();
+      session.beginCellEdit(null, "edit");
+      requestAnimationFrame(() => {
+        const t = editorRef.current;
+        if (t) t.setSelectionRange(t.value.length, t.value.length);
+      });
+      return;
+    }
+    if (session.handleGridKey(e)) e.preventDefault();
+  };
+
+  const onInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
+    if (composing.current) return;
+    const el = e.currentTarget;
+    if (session.cellEditState()) session.setCellEditText(el.value);
+    // A refused edit (a locked cell) leaves nothing typed behind.
+    else if (!session.beginCellEdit(el.value, "enter")) el.value = "";
+    updateCompletion(el.value, el.selectionEnd ?? el.value.length);
+  };
+
+  // ── layout ──────────────────────────────────────────────────────────
+
+  const active = edit ?? session.activeCell();
+  const rect = scene && active ? cellRect(scene, active.row, active.col) : null;
+  const read = standsAlone ? rested : scene;
+  const cells = read
+    ? accessibleGridOf(read, gridId, cellsView.active, cellsView.areas)
+    : null;
+  const lines = edit ? edit.text.split("\n").length : 1;
+  const font = edit && standsAlone ? fontOf(session) : null;
+  const fontPt = font?.size ?? EDITOR_FONT_PT;
+  const editorStyle: CSSProperties = rect
+    ? {
+        position: "absolute",
+        left: headW + rect[0],
+        top: headH + rect[1],
+        width: edit
+          ? Math.max(
+              rect[2] - rect[0],
+              (Math.max(...edit.text.split("\n").map((l) => l.length)) + 1) *
+                fontPt *
+                0.6,
+            )
+          : 1,
+        minHeight: edit ? rect[3] - rect[1] : 1,
+        height: edit ? undefined : 1,
+        opacity: edit ? 1 : 0,
+        padding: "1px 3px",
+        margin: 0,
+        border: edit ? "1.5px solid #2b6cb0" : "none",
+        boxSizing: "border-box",
+        font: font?.css ?? `${EDITOR_FONT_PT}px sans-serif`,
+        lineHeight: lines > 1 ? 1.2 : `${rect[3] - rect[1] - 3}px`,
+        color: "#1a1a1a",
+        background: "#ffffff",
+        resize: "none",
+        overflow: "hidden",
+        outline: "none",
+        whiteSpace: "pre",
+        caretColor: edit ? "#1a1a1a" : "transparent",
+      }
+    : {
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width: 1,
+        height: 1,
+        opacity: 0,
+        padding: 0,
+        border: "none",
+      };
+
+  return (
+    <div
+      ref={rootRef}
+      // The cells' grid is the accessible grid below; this is the surface
+      // around it (the canvas, the cell editor, the cell's buttons).
+      role="group"
+      aria-label="Sheet"
+      data-testid="sheet-frame-surface"
+      // The heading strips, pt (tests line the cells up with the page).
+      data-heading-pt={`${headW},${headH}`}
+      // The whole cells the window shows, pt from the cells' corner.
+      data-cells-pt={
+        scene
+          ? wholeCellsPt(scene, props.widthPt - headW, props.heightPt - headH)
+          : undefined
+      }
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        cursor,
+      }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onDoubleClick={onDoubleClick}
+      onContextMenu={(e) => {
+        // The host opens the menu; like Excel, a right-click outside the
+        // selection first selects the cell under the pointer.
+        const p = props.toContentPt(e.clientX, e.clientY);
+        if (!p || !scene || p[0] < headW || p[1] < headH) return;
+        const hit = hitCell(scene, p[0] - headW, p[1] - headH);
+        const sel = session.state().gridSelection;
+        const inside =
+          hit &&
+          sel &&
+          hit.row >= sel.anchorRow &&
+          hit.row < sel.anchorRow + sel.rows &&
+          hit.col >= sel.anchorCol &&
+          hit.col < sel.anchorCol + sel.cols;
+        if (hit && !inside) {
+          if (session.cellEditState()) session.commitCellEdit();
+          session.selectCell(hit.row, hit.col);
+        }
+      }}
+      onWheel={(e) => {
+        if (e.ctrlKey || e.metaKey) return; // the canvas zooms
+        // deltaMode 0 = pixels: screen pixels to content points.
+        const k = e.deltaMode === 0 ? 1 / Math.max(props.pxPerPt, 0.01) : 15;
+        const dx = e.shiftKey && e.deltaX === 0 ? e.deltaY * k : e.deltaX * k;
+        const dy = e.shiftKey && e.deltaX === 0 ? 0 : e.deltaY * k;
+        // Used: the grid scrolled, the canvas stays put. Declined (the
+        // window is at that edge): the wheel goes on to the canvas.
+        if (session.wheelInFrame(dx, dy)) e.stopPropagation();
+      }}
+    >
+      {scene ? (
+        <Cells
+          session={session}
+          scene={scene}
+          headW={headW}
+          headH={headH}
+          widthPt={props.widthPt}
+          heightPt={props.heightPt}
+          pxPerPt={props.pxPerPt}
+          presentation={props.presentation}
+          frameBoxPt={props.frameBoxPt}
+          edit={edit}
+          guide={resizeGhost}
+          circles={data.circles}
+          filter={data.filter}
+        />
+      ) : null}
+      {cells ? (
+        <AccessibleGrid
+          id={gridId}
+          label={cellsView.sheet ?? "Sheet"}
+          model={cells}
+        />
+      ) : null}
+      {scene ? (
+        <OverlayScrollbars
+          session={session}
+          scene={scene}
+          left={headW}
+          top={headH}
+          widthPt={props.widthPt}
+          heightPt={props.heightPt}
+        />
+      ) : null}
+      <FieldTextarea
+        ref={editorRef}
+        data-testid="sheet-cell-editor"
+        aria-label={edit ? `Cell ${a1OfCell(edit.row, edit.col)}` : "Cell"}
+        // The field controls the accessible grid and names its active cell
+        // while no edit is open; an open edit is read as the text typed.
+        aria-controls={cells ? gridId : undefined}
+        aria-activedescendant={
+          !edit && cells?.activeId ? cells.activeId : undefined
+        }
+        spellCheck={false}
+        autoComplete="off"
+        rows={lines}
+        style={editorStyle}
+        onKeyDown={onKeyDown}
+        onInput={onInput}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={(e) => {
+          composing.current = false;
+          onInput(e as unknown as React.FormEvent<HTMLTextAreaElement>);
+        }}
+        onSelect={(e) => {
+          const el = e.currentTarget;
+          if (session.cellEditState())
+            updateCompletion(el.value, el.selectionEnd ?? el.value.length);
+        }}
+      />
+      {edit && completion && rect ? (
+        <ul
+          data-testid="sheet-completions"
+          role="listbox"
+          style={{
+            position: "absolute",
+            left: headW + rect[0],
+            top: headH + rect[3] + 2,
+            margin: 0,
+            padding: 2,
+            listStyle: "none",
+            background: "#ffffff",
+            border: "1px solid #c9c9c4",
+            boxShadow: "0 2px 6px rgba(0,0,0,0.18)",
+            font: `${EDITOR_FONT_PT - 1}px sans-serif`,
+            minWidth: 120,
+            zIndex: 2,
+          }}
+        >
+          {completion.items.map((f, i) => (
+            <li
+              key={f.name}
+              role="option"
+              aria-selected={i === completion.index}
+              style={{
+                padding: "1px 6px",
+                background: i === completion.index ? "#dfe7f1" : "transparent",
+                color: "#1a1a1a",
+              }}
+              onPointerDown={(ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                acceptCompletion(f.name);
+              }}
+            >
+              {f.name}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <CellChrome
+        session={session}
+        scene={scene}
+        headW={headW}
+        headH={headH}
+        active={active}
+        editing={edit !== null}
+        prompt={data.prompt}
+        listOpen={data.listOpen}
+        listIndex={listIndex}
+        filter={data.filter}
+        drawn={standsAlone}
+        onListOpen={() => setListIndex(0)}
+        focusEditor={() => editorRef.current?.focus({ preventScroll: true })}
+      />
+    </div>
+  );
+}

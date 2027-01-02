@@ -8,6 +8,7 @@ import type { SheetEngine } from "./engine";
 import type { SheetVersion } from "./engine-objects";
 import type { PlacedChart } from "./lower-chart";
 import type { CellRegion } from "./session";
+import type { Renumbering } from "./sheet-tabs";
 
 /** The document label the workbook goes on from, and the stored version the
  *  object model holds as loaded (null: none yet, an imported workbook). */
@@ -84,7 +85,7 @@ export interface ObjectBridge {
   /** A sheet was renamed through the object model (`was` its old name):
    *  the refresh re-stamps the bindings that still carry it. */
   sheetRenamed(id: number, was: string): void;
-  /** Sheet `id` was deleted through the object model: the sheets after it
-   *  move up, and what the session keeps by a sheet's id follows. */
-  sheetDeleted(id: number): void;
+  /** Sheets were moved, copied or deleted through the object model: what
+   *  the session keeps by a sheet's id follows. */
+  sheetsRenumbered(to: Renumbering): void;
 }

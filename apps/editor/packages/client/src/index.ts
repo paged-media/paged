@@ -54,6 +54,7 @@ export {
 } from "./client";
 
 export type { PackageContents, PackageReport } from "./client-impl/api";
+export type { ClientViewSurface, ViewSurfaceOptions } from "./client-impl/view";
 export type {
   GestureGeometryNotice,
   GesturePush,
@@ -178,3 +179,6 @@ export {
   type BundlePlugin,
   type JournalBundle,
 } from "./journal/export";
+
+// A surface a module draws itself (engine ADR 1584).
+export type * from "./view-messages";

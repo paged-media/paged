@@ -32,8 +32,7 @@
 //! into `doc.formula_texts`, mark their sheets dirty, and LEND the engine's
 //! model to the writer ([`XlsxDocument::save_model`]) — the engine, its graph,
 //! dirty set and spill ledger are untouched, so the next edit recomputes only
-//! its own cut. (Until 2026-10 the save moved the model out and rebuilt the
-//! engine, marking every formula dirty.)
+//! its own cut.
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -54,6 +53,7 @@ mod docstyles;
 pub mod files;
 mod fill;
 pub mod filter;
+pub mod fit;
 mod format;
 mod objects;
 mod open;
@@ -66,6 +66,7 @@ mod sheets;
 pub mod sort;
 pub mod tables;
 pub mod validation;
+mod view;
 pub mod whatif;
 pub use chart_style::{
     ChartStyleIn, ChartStyleOut, PaletteIn, PaletteOut, RoleIn, RoleOut, SwatchIn,
@@ -78,6 +79,7 @@ pub use format::{
 };
 pub use objects::{ChartPatch, ChartSpec, RawValue, SeriesArg, SeriesSpec, TableInfo};
 pub use ops::{CalcSettingsInfo, FramePageSpec, StructuralEdit, TracksSpec};
+pub use view::{GridAt, GridSceneOptions};
 
 // ─────────────────────────────────────────── serde wire structs (camelCase)
 
@@ -392,20 +394,6 @@ pub struct RangeStats {
     pub average_display: String,
 }
 
-/// Grid-scene options forwarded verbatim from the TS `GridSceneOptions` (serde
-/// defaults so an absent/partial object is accepted). `include_gridlines`
-/// toggles the [`sheet_grid::RuleSet`] at every visible track boundary;
-/// `freeze_rows`/`freeze_cols` OVERRIDE the workbook's stored frozen-pane split
-/// for this scene (spec §8.1 — the panel may pass them, else the engine reads
-/// the workbook's own `<sheetViews><pane>` split).
-#[derive(serde::Deserialize, Debug, Clone, Default)]
-#[serde(rename_all = "camelCase", default)]
-pub struct GridSceneOptions {
-    pub include_gridlines: Option<bool>,
-    pub freeze_rows: Option<u32>,
-    pub freeze_cols: Option<u32>,
-}
-
 /// One frame's content box, deserialized from the TS chain's content boxes
 /// (`{ widthPt, heightPt }` — Wave 2D, S-05). The host reads the chain via
 /// `host.document.frameChain(storyId)` + `elementGeometry`; only the height
@@ -473,6 +461,8 @@ pub struct SheetSession {
     /// Conditional-format evaluation caches per sheet (W2.4), dropped on
     /// every engine write.
     cf_caches: cf::CfCaches,
+    /// Where each sheet's tracks start, dropped with them.
+    tracks: view::TrackCache,
     /// The language formulas are shown and typed in (sheet ADR 521); the
     /// reference style is the workbook's own (`<calcPr refMode>`).
     formula_lang: sheet_parser::dialect::FormulaLang,
@@ -724,8 +714,10 @@ impl SheetSession {
 
     /// Mutable twin of [`SheetSession::engine`].
     fn engine_mut(&mut self) -> &mut Engine {
-        // Any write may change what a conditional format sees.
+        // Any write may change what a conditional format sees, and the
+        // size of a row or a column.
         self.cf_caches.clear();
+        self.tracks.clear();
         self.engine
             .as_mut()
             .expect("engine present outside save_xlsx")
@@ -758,6 +750,7 @@ impl SheetSession {
             removed_charts: BTreeSet::new(),
             filter_views: Vec::new(),
             cf_caches: cf::CfCaches::default(),
+            tracks: Default::default(),
             formula_lang: Default::default(),
             workbook: None,
         }
@@ -1934,138 +1927,6 @@ impl SheetSession {
             &self.doc.visual_styles,
             &cf,
             eval.as_ref().map(|e| e as &dyn sheet_lower::CellCfSource),
-        ))
-    }
-
-    /// Window a worksheet into a [`sheet_grid::GridScene`] for the sheets-mode
-    /// vector grid surface (spec §8.1, S-02). The window is
-    /// `sheet_grid::frame_window` for the `(first_row, first_col)` scroll
-    /// origin, the `(w_pt, h_pt)` box and the frozen split (the workbook's
-    /// stored one unless `opts` overrides it): frozen tracks pinned, hidden
-    /// rows skipped. Cells carry the workbook's styles through the page
-    /// lowering's own per-cell styler (`sheet_grid::grid_scene_styled`), and
-    /// only visible cells are materialized; the stored selection for THIS sheet
-    /// (see [`set_grid_selection`](Self::set_grid_selection)) is folded into the
-    /// returned scene. An OOB sheet id is a boundary error (finding-2 discipline,
-    /// matching `set_cell`/`get_range_lowered`).
-    pub fn get_grid_scene(
-        &self,
-        sheet: u16,
-        first_row: u32,
-        first_col: u32,
-        w_pt: f64,
-        h_pt: f64,
-        opts: GridSceneOptions,
-    ) -> Result<sheet_grid::GridScene, SessionError> {
-        // Validate the sheet id (FREEZE AMENDMENT, audit finding 2). An unknown
-        // sheet would otherwise yield an empty-but-shaped scene; the boundary
-        // rejects an OOB id for the same contract as `set_cell`.
-        let sheet_count = self.engine().model().sheets.len();
-        if (sheet as usize) >= sheet_count {
-            return Err(SessionError(format!(
-                "sheet id {sheet} out of range ({sheet_count} sheets)"
-            )));
-        }
-
-        // The frozen-pane split (spec §8.1): the caller may override it; else
-        // we read the workbook's own stored split (parsed from the worksheet's
-        // `<sheetViews><pane>` on load — read-only, round-trips byte-identical).
-        let stored = self.doc.freeze_panes_of(sheet);
-        let spec = sheet_grid::FrameWindowSpec {
-            top_row: first_row,
-            left_col: first_col,
-            width_pt: w_pt,
-            height_pt: h_pt,
-            freeze_rows: opts.freeze_rows.unwrap_or(stored.rows),
-            freeze_cols: opts.freeze_cols.unwrap_or(stored.cols),
-        };
-        // Cell-comment indicators (preserve-first; spec §10.2): supply the
-        // sheet's commented cells so the scene marks the visible ones. The
-        // comment text lives in `list_comments` (the panel/hover), not the scene.
-        let comment_cells: Vec<(u32, u32)> = self
-            .doc
-            .comments_of(sheet)
-            .map(|cs| cs.comments.iter().map(|c| (c.row, c.col)).collect())
-            .unwrap_or_default();
-
-        // The workbook's visual styles and conditional formats go through the
-        // SAME per-cell styler the page lowering (`get_range_page`) uses, so a
-        // cell looks the same in the live grid and on the page (ADR 510).
-        let cf = self.doc.lowered_conditional_formats(sheet);
-
-        let model = self.engine().model();
-        let eval = self.eval_cf(sheet);
-        let mut scene = sheet_grid::grid_scene_cf(
-            model,
-            sheet,
-            &spec,
-            opts.include_gridlines.unwrap_or(true),
-            &comment_cells,
-            &cf,
-            &self.doc.visual_styles,
-            eval.as_ref().map(|e| e as &dyn sheet_lower::CellCfSource),
-        );
-
-        // Sparklines in the visible cells (sheet ADR 519).
-        for g in self.doc.sparklines.get(&sheet).into_iter().flatten() {
-            for (data, at) in &g.sparklines {
-                let Some((x, y, w, h)) = scene.viewport.cell_box(at.row, at.col) else {
-                    continue;
-                };
-                let vals = charts::resolve_values(model, data);
-                scene.sparklines.push(sheet_grid::GridSparkline {
-                    row: at.row,
-                    col: at.col,
-                    x,
-                    y,
-                    w,
-                    h,
-                    prims: sheet_chart::sparkline(g, &vals, w, h, self.doc.chart_theme),
-                });
-            }
-        }
-
-        // Hyperlinks and pictures (W2.3).
-        self.add_grid_annotations(sheet, &mut scene);
-
-        // Fold in the session's stored selection for THIS sheet (spec §8.1 —
-        // selection is engine state the panel requests, not scene-derived).
-        // `grid_scene` always returns `selection: None` (Phase A); a selection
-        // recorded for a different sheet is not shown here.
-        if let Some((sel_sheet, sel)) = &self.selection {
-            if *sel_sheet == sheet {
-                scene.selection = Some(sheet_grid::GridSelection {
-                    anchor_row: sel.anchor_row,
-                    anchor_col: sel.anchor_col,
-                    rows: sel.rows,
-                    cols: sel.cols,
-                });
-            }
-        }
-
-        Ok(scene)
-    }
-
-    /// The tracks a sheet frame shows (ADR 510): its top-left cell, the box the
-    /// cells must fit and the frozen split decide the rows and columns, in
-    /// display order, with their pt sizes. The live grid and the page lowering
-    /// both ask this, so the two surfaces show the same window. An OOB sheet
-    /// id is a boundary error, as for `get_grid_scene`.
-    pub fn get_frame_window(
-        &self,
-        sheet: u16,
-        spec: sheet_grid::FrameWindowSpec,
-    ) -> Result<sheet_grid::FrameWindow, SessionError> {
-        let sheet_count = self.engine().model().sheets.len();
-        if (sheet as usize) >= sheet_count {
-            return Err(SessionError(format!(
-                "sheet id {sheet} out of range ({sheet_count} sheets)"
-            )));
-        }
-        Ok(sheet_grid::frame_window(
-            self.engine().model(),
-            sheet,
-            &spec,
         ))
     }
 
