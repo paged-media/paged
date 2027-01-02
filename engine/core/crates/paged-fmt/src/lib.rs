@@ -37,5 +37,6 @@ pub mod json;
 pub mod locale;
 #[cfg(feature = "serde")]
 pub mod one_reader;
+pub mod text_file;
 pub mod units;
 pub mod xml;

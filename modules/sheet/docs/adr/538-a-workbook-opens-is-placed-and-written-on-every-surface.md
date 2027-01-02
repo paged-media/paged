@@ -1,6 +1,6 @@
 # ADR 538 — A workbook opens, is placed and is written on every surface
 
-- **Status:** Accepted 2026-12-30. Implements
+- **Status:** Accepted 2026-12-30; amended 2027-01-02 (item 7). Implements
   [PM-0026](../../../../docs/adr/PM-0026-one-host-for-every-surface.md) for this module's files, on
   [ADR 537](537-a-workbooks-page-is-written-by-rust.md) and engine ADR 1535 (other applications'
   files on every surface).
@@ -33,8 +33,9 @@ editor's alone.
 6. **`xlsx`, `xlsm`, `csv` and `tsv` are written** from the workbook a document keeps. A workbook nobody edited is
    written back byte for byte. `xlsm` needs macros and `xlsx` refuses to lose them silently: each names the other.
    CSV and TSV hold the first sheet shown, as its cells are shown, in UTF-8 with a byte-order mark (ADR 521).
-7. **CSV numbers and dates are read in `en-US`** unless `csvLocale` (`--csv-locale de-DE`) says otherwise: a
-   server has no user whose language it could take. `TODAY()` and `NOW()` are UTC, as the data language's are.
+7. **CSV numbers and dates are read in the language the file shows** ([ADR 521](521-files-and-formula-dialect.md))
+   unless `csvLocale` (`--csv-locale de-DE`) says another: a server has no user whose language it could take, and
+   the editor must read the same numbers. Its encoding is found the same way. `TODAY()` and `NOW()` are UTC, as the data language's are.
 8. **The first sheet is the first one shown.** The editor took the first in the file, hidden or not; it follows.
 
 ## Consequences

@@ -24,23 +24,26 @@
 //! CSV special case.
 //!
 //! Typing is the typed-entry parser every cell entry uses
-//! (`sheet_format::entry`, ruling `sheet.edit.typed-entry`), in the import
-//! locale: numbers with the locale's decimal/group separators, percent,
-//! currency, fractions, times, dates in ISO `yyyy-mm-dd` or the locale's
-//! short date order (en `m/d/yyyy`, de `dd.mm.yyyy`, fr/es/it `dd/mm/yyyy`)
-//! — a full numeric date renders in that pattern, every other implied format
+//! (`sheet_format::entry`, ruling `sheet.edit.typed-entry`), in the language
+//! the file shows (`csv_locale`) or the one that was asked for: numbers with
+//! the locale's decimal/group separators, percent, currency, fractions,
+//! times, dates in ISO `yyyy-mm-dd` or the locale's short date order (en
+//! `m/d/yyyy`, de `dd.mm.yyyy`, fr/es/it `dd/mm/yyyy`). A full numeric date
+//! renders in that pattern and an ISO date as one, every other implied format
 //! is the one typing gives; `TRUE`/`FALSE` booleans; error literals;
 //! everything else text. A leading `=` stays TEXT (a CSV is data, not
 //! formulas — no formula injection through an import).
 
 use paged_fmt::delimited;
+use paged_fmt::text_file::TextFile;
 use paged_ooxml::xml::escape_attr as esc;
-use sheet_core::{CellError, CellValue, DateSystem, Locale};
+use sheet_core::{Cell, CellError, CellValue, DateSystem, Locale, SheetModel};
 use sheet_format::entry::{parse_entry, EntryCtx, FormatHint};
 use sheet_format::locale::locale_data;
 
 use sheet_xlsx::minimal;
 
+use super::csv_file::CsvReadOptions;
 use super::{SessionError, SheetSession};
 
 /// The style index of each typed cell kind in the generated `cellXfs`.
@@ -97,7 +100,8 @@ pub enum Typed {
 /// uses (`sheet_format::entry`, ruling `sheet.edit.typed-entry` — Excel types
 /// an opened CSV the way it types a cell), over the field trimmed of
 /// surrounding whitespace. A leading `=` stays TEXT (a CSV is data, not
-/// formulas). A date typed without a year lands in the year of `now_serial`.
+/// formulas), and an ISO date is shown as one. A date typed without a year
+/// lands in the year of `now_serial`.
 pub fn type_field(s: &str, locale: Locale, sys: DateSystem) -> Typed {
     type_field_at(s, locale, sys, 0.0)
 }
@@ -112,6 +116,9 @@ pub fn type_field_at(s: &str, locale: Locale, sys: DateSystem, now_serial: f64) 
         return Typed::Text(s.to_string());
     }
     let e = parse_entry(t, &EntryCtx::new(locale, sys, now_serial));
+    if let (CellValue::Number(n), Some(code)) = (&e.value, iso_format(t)) {
+        return Typed::Formatted(*n, code);
+    }
     match (e.value, e.hint) {
         (CellValue::Empty, _) => Typed::Empty,
         (CellValue::Bool(b), _) => Typed::Bool(b),
@@ -128,6 +135,81 @@ pub fn type_field_at(s: &str, locale: Locale, sys: DateSystem, now_serial: f64) 
         }
         (CellValue::Number(n), Some(h)) => Typed::Formatted(n, h.code(locale)),
     }
+}
+
+/// The format an ISO date, with or without a time, is written in.
+fn iso_format(t: &str) -> Option<&'static str> {
+    let shaped = |shape: &str| {
+        t.len() == shape.len()
+            && t.bytes().zip(shape.bytes()).all(|(c, s)| match s {
+                b'0' => c.is_ascii_digit(),
+                s => c == s,
+            })
+    };
+    if shaped("0000-00-00") {
+        Some("yyyy-mm-dd")
+    } else if shaped("0000-00-00 00:00") {
+        Some("yyyy-mm-dd hh:mm")
+    } else if shaped("0000-00-00 00:00:00") {
+        Some("yyyy-mm-dd hh:mm:ss")
+    } else {
+        None
+    }
+}
+
+/// The locale's short-date pattern, its `.` separators escaped as literals,
+/// tagged with the locale's LCID so the workbook's display locale follows the
+/// import (sheet-xlsx reads `[$-LCID]`, ruling
+/// `sheet.format.locale.locale-from-workbook`).
+fn date_code(locale: Locale) -> String {
+    let lcid = match locale {
+        Locale::EnUs => "",
+        Locale::DeDe => "[$-407]",
+        Locale::FrFr => "[$-40C]",
+        Locale::EsEs => "[$-C0A]",
+        Locale::ItIt => "[$-410]",
+    };
+    let pattern = locale_data(locale).short_date.replace('.', "\\.");
+    format!("{lcid}{pattern}")
+}
+
+impl Typed {
+    /// Whether `cell` holds this, in the number format it gets on import.
+    pub(super) fn is_in(&self, cell: &Cell, locale: Locale, model: &SheetModel) -> bool {
+        let number = |n: f64, code: &str| {
+            cell.value == CellValue::Number(n) && model.styles.num_fmt_of(cell.style) == code
+        };
+        match self {
+            Typed::Empty => cell.value == CellValue::Empty,
+            Typed::Number(n) => number(*n, "General"),
+            Typed::Date(n) => number(*n, &date_code(locale)),
+            Typed::Percent(n, false) => number(*n, "0%"),
+            Typed::Percent(n, true) => number(*n, "0.00%"),
+            Typed::Formatted(n, code) => number(*n, code),
+            Typed::Bool(b) => cell.value == CellValue::Bool(*b),
+            Typed::Error(e) => cell.value == CellValue::Error(*e),
+            Typed::Text(t) | Typed::Quoted(t) => {
+                matches!(&cell.value, CellValue::Text(held) if same_text(held, t))
+            }
+        }
+    }
+}
+
+/// Whether a cell holds a field's text: XML, which the text went through, has
+/// one line end and no control characters.
+fn same_text(held: &str, field: &str) -> bool {
+    fn plain(s: &str) -> impl Iterator<Item = char> + '_ {
+        let mut after_cr = false;
+        s.chars().filter_map(move |c| {
+            let cr = std::mem::replace(&mut after_cr, c == '\r');
+            match c {
+                '\n' if cr => None,
+                '\r' => Some('\n'),
+                c => (c >= ' ' || matches!(c, '\t' | '\n')).then_some(c),
+            }
+        })
+    }
+    held == field || plain(held).eq(plain(field))
 }
 
 /// Build the XLSX package for delimited `text`.
@@ -198,21 +280,7 @@ pub fn csv_to_xlsx_at(
         }
     }
 
-    // The locale's short-date pattern, its `.` separators escaped as literals,
-    // tagged with the locale's LCID so the workbook's display locale follows
-    // the import (sheet-xlsx reads `[$-LCID]`, ruling
-    // `sheet.format.locale.locale-from-workbook`).
-    let lcid = match locale {
-        Locale::EnUs => "",
-        Locale::DeDe => "[$-407]",
-        Locale::FrFr => "[$-40C]",
-        Locale::EsEs => "[$-C0A]",
-        Locale::ItIt => "[$-410]",
-    };
-    let date_code = esc(&format!(
-        "{lcid}{}",
-        locale_data(locale).short_date.replace('.', "\\.")
-    ));
+    let date_code = esc(&date_code(locale));
     let mut num_fmts = format!(r#"<numFmt numFmtId="164" formatCode="{date_code}"/>"#);
     let mut extra_xfs = String::new();
     let mut num_fmt_count = 1;
@@ -251,9 +319,10 @@ pub fn csv_to_xlsx_at(
 
 impl SheetSession {
     /// Import delimited text as a fresh one-sheet workbook. `delimiter` is
-    /// `None` to sniff (tab / `;` / `,`); `locale_tag` is the host language
-    /// (`"de-DE"`) the numbers and dates are read in; `sheet_name` names the
-    /// sheet (the file's base name; empty → `Sheet1`).
+    /// `None` to sniff (`,` / `;` / tab / `|`); `locale_tag` is the language
+    /// (`"de-DE"`) the numbers and dates are read in, empty for the one the
+    /// text shows; `sheet_name` names the sheet (the file's base name; empty
+    /// → `Sheet1`).
     pub fn load_csv(
         text: &str,
         delimiter: Option<char>,
@@ -261,19 +330,19 @@ impl SheetSession {
         sheet_name: &str,
         now_serial: f64,
     ) -> Result<SheetSession, SessionError> {
-        let locale = locale_from_tag(locale_tag);
-        let name: String = sheet_name
-            .chars()
-            .filter(|c| !matches!(c, ':' | '\\' | '/' | '?' | '*' | '[' | ']'))
-            .take(31)
-            .collect();
-        let name = name.trim_matches('\'');
-        let name = if name.is_empty() { "Sheet1" } else { name };
-        let bytes = csv_to_xlsx_at(text, delimiter, locale, name, now_serial);
-        let mut s = SheetSession::load_xlsx_at(&bytes, now_serial)?;
-        // The typed values are the user's import: the workbook is unsaved.
-        s.structure_changed = true;
-        Ok(s)
+        let file = TextFile {
+            text: text.to_string(),
+            ..TextFile::default()
+        };
+        Self::load_text_file(
+            file,
+            &CsvReadOptions {
+                separator: delimiter,
+                locale: (!locale_tag.is_empty()).then_some(locale_tag),
+                sheet_name,
+                now_serial,
+            },
+        )
     }
 }
 
@@ -295,9 +364,11 @@ mod tests {
             type_field("10/4/2026", Locale::EnUs, sys),
             Typed::Date(46299.0)
         );
-        assert_eq!(type_field("2026-10-04", de, sys), Typed::Date(46299.0));
+        let iso = Typed::Formatted(46299.0, "yyyy-mm-dd");
+        assert_eq!(type_field("2026-10-04", de, sys), iso);
         assert_eq!(type_field("12,5%", de, sys), Typed::Percent(0.125, true));
         assert_eq!(type_field("=1+1", de, sys), Typed::Text("=1+1".into()));
+        assert!(same_text("a\nb\nc", "a\r\nb\rc\u{1}") && !same_text("a b", "a\nb"));
         assert_eq!(type_field("true", de, sys), Typed::Bool(true));
         assert_eq!(
             type_field("Q1 2026", de, sys),

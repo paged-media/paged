@@ -1,6 +1,6 @@
 # ADR 511 — A typed cell entry is stored the way Excel stores it
 
-- **Status:** Accepted 2026-10-22.
+- **Status:** Accepted 2026-10-22; amended 2027-01-02 (the CSV import).
 - **Scope:** `sheet-format/src/entry.rs`, `Engine::enter` / `Engine::parse_entry_at` in
   `sheet-calc`, `SheetSession::set_cell` / `set_cells` and the CSV import in `sheet-js`, the
   built-in number-format table in `sheet-xlsx`, the cell-edit journal in `sheet-bundle`
@@ -47,8 +47,10 @@ the recorded ones (the module documentation lists them). Choices beyond the reco
   `dd/mm/yyyy`), and their currency is `#,##0.00 "€";[Red]-#,##0.00 "€"`.
 - **Digits past the fifteenth significant one are truncated**, as Excel does. A number cell
   re-entered from its shortest text (undo) therefore keeps 15 significant digits.
-- **The CSV import keeps two of its own rules:** a leading `=` stays text, and a
-  group-separated number imports in General (its existing behaviour and regression tests).
+- **The CSV import keeps four of its own rules:** a leading `=` stays text; a
+  group-separated number imports in General (its existing behaviour and regression tests); a date
+  written `2027-01-31` keeps that form, in every language (amended 2027-01-02); and the language
+  is the one the file shows, not the interface's ([ADR 521](521-files-and-formula-dialect.md)).
   Everything else a CSV field implies — currency, time, fraction, quote prefix, error
   literals — follows typed entry.
 - **Recorded disagreements** (`oracle/excel/entry-divergences.tsv`): `#GETTING_DATA` stays

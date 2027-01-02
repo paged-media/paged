@@ -34,13 +34,16 @@
 // Until the artifact exists the dynamic import REJECTS — bootEngine
 // surfaces that honestly so the panel can say "engine wasm not built".
 
+import { t } from "@paged-media/strings";
 import { isNodeRealm, wasmBindgenModule } from "@paged-media/wasm-boot";
 
 import {
   wrapFiles,
   type SheetEngineFiles,
   type SheetWasmEngineFiles,
+  type TextMoves,
 } from "./engine-files";
+import { SAVING } from "./messages";
 import {
   wrapObjects,
   type SheetEngineObjects,
@@ -348,6 +351,8 @@ export interface SortResult {
   /** Wave 9 — the style ids a fill swapped over its target (absent when it
    *  carried no format): what the undo journal restores. */
   styles?: { range: string; before: number[]; after: number[] };
+  /** The texts of a CSV file that went along with its lines. */
+  texts?: TextMoves;
 }
 
 /** The rows a sheet's filter VIEW hides (0-based sheet rows, ascending). */
@@ -673,6 +678,8 @@ export interface SheetEngine
   ): { range: string; shown: number; total: number } | null;
   /** W4 — the chartsheets (a tab that is one chart). */
   listChartsheets?(): ChartsheetInfo[];
+  /** Whether the engine broke off in a call: it answers no further one. */
+  hasStopped?(): boolean;
   /** Release the wasm-held model. */
   dispose(): void;
 
@@ -727,7 +734,8 @@ export interface SheetEngine
     n: number,
   ): { changed: CellChange[] };
   /** Replace the workbook with delimited text (CSV/TSV) as one sheet.
-   *  `delimiter` "" = sniff; `localeTag` reads numbers + dates. */
+   *  `delimiter` "" = sniff; `localeTag` reads numbers + dates, "" = the
+   *  language the text shows. */
   loadCsv?(
     text: string,
     delimiter: string,
@@ -1859,16 +1867,20 @@ export function wrapEngine(
 /** A wasm TRAP (a Rust panic, or a read of memory that is not this
  *  engine's) leaves the instance unusable: the shadow stack and any
  *  borrow it held are never unwound, so the next call reads garbage or
- *  traps again somewhere unrelated. The guard turns the first trap into a
- *  diagnostic naming the call, and refuses every later call with the same
- *  diagnostic instead of re-entering the broken instance (`dispose` of a
- *  trapped engine is a no-op). Boundary errors (`Err` → a thrown string or
+ *  traps again somewhere unrelated. The guard turns the first trap into an
+ *  error that tells the person what to do and names the call as its cause,
+ *  and refuses every later call with the same one instead of re-entering the
+ *  broken instance (`dispose` of a trapped engine is a no-op). Boundary errors (`Err` → a thrown string or
  *  Error) pass through untouched — the engine stays healthy after those. */
 export function guardTraps(engine: SheetEngine): SheetEngine {
   let trapped: Error | null = null;
+  // A stack that overflows inside the engine (a RangeError, in Firefox an
+  // InternalError) is left by the same door.
   const isTrap = (err: unknown) =>
-    typeof WebAssembly !== "undefined" &&
-    err instanceof WebAssembly.RuntimeError;
+    (typeof WebAssembly !== "undefined" &&
+      err instanceof WebAssembly.RuntimeError) ||
+    err instanceof RangeError ||
+    (err as Error | null)?.name === "InternalError";
   const out: Record<string, unknown> = {};
   for (const [name, member] of Object.entries(engine)) {
     if (typeof member !== "function") {
@@ -1884,15 +1896,17 @@ export function guardTraps(engine: SheetEngine): SheetEngine {
         return (member as (...a: unknown[]) => unknown)(...args);
       } catch (err) {
         if (!isTrap(err)) throw err;
-        trapped = new Error(
-          `sheet engine trapped in ${name} (${(err as Error).message}); ` +
-            "the engine is unusable until the workbook is reopened in a fresh editor",
-          { cause: err },
-        );
+        trapped = new Error(t(SAVING.stopped), {
+          cause: new Error(
+            `sheet engine trapped in ${name} (${(err as Error).message})`,
+            { cause: err },
+          ),
+        });
         throw trapped;
       }
     };
   }
+  out.hasStopped = () => trapped !== null;
   return out as unknown as SheetEngine;
 }
 

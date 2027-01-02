@@ -1,6 +1,6 @@
 # ADR 521 — Files and the formula dialect: macro workbooks, templates, ODS, CSV export, R1C1 and localized names
 
-- **Status:** Accepted, 2026-10-23. Amends [ADR 509](509-excel-first-dialect.md) (the formula
+- **Status:** Accepted, 2026-10-23; amended 2027-01-02 (a CSV is saved as the file it is). Amends [ADR 509](509-excel-first-dialect.md) (the formula
   dialect); extends [ADR 503](503-xlsx-patched-not-regenerated.md) (what a save writes).
 - **Scope:** `sheet-parser` (`dialect.rs`, `dialect/de.txt`), `sheet-xlsx` (`kind.rs`, `ods.rs`
   behind the `ods` feature), `sheet-js` (`core/files.rs`, `wasm_files.rs`), the bundle
@@ -60,6 +60,29 @@ CSV exporter and the "Export sheet as CSV…" command write formatted values wit
 host language's list separator (`;` where `,` is the decimal sign); the typed `exportCsv`
 command takes every option. What the export writes reads back through the CSV import.
 
+**A CSV or TSV that was opened is saved as the file it is** (amended 2027-01-02;
+`session/csv_file.rs`, doors `load_delimited` and `save_delimited`). Export writes a new file in
+one fixed form; saving keeps the file's own.
+
+- *Found when it opens:* the encoding (a byte-order mark, else valid UTF-8, else Windows-1252;
+  UTF-16 with its mark), the mark, the separator, each line's end and whether the last line has
+  one, which fields are quoted, and how many fields each line has. All of it is written back.
+- *Unchanged,* the file goes out as the bytes it came in.
+- *A field nobody touched keeps its text.* A cell is a value, and `00123`, `1.50` or a number of
+  nineteen digits is not the text its value would be written as. The session keeps the text of
+  each such field beside the cell and writes it while the cell still holds the value that text
+  reads as. Any other cell is written as it is shown. The texts go along with inserted and
+  deleted rows and columns, with sorts and with undo; a cell that is moved or pasted is a changed
+  one.
+- *What a field reads as follows the file,* never the language of the interface: a decimal point,
+  unless the fields are parted by semicolons and hold decimal commas (or hold more of them than
+  points under another separator). `1.5` is therefore a number on every machine.
+- *A character the encoding cannot hold* makes the file UTF-8 with a mark, and the person is asked
+  first, as for the other losses: formulas to values, formats, further sheets. Bytes that were no
+  text in the encoding are named too.
+- *Known limit:* a recovery copy of a CSV with such losses is an `.xlsx`. It holds the values, not
+  the fields' texts, so after a crash `00123` may come back as 123.
+
 **Display dialect (amends ADR 509).** Stored formulas stay the canonical en-US A1 text; the
 display dialect is a text translation in front of the parser, so the AST, the parser and the
 printer are untouched. Two axes:
@@ -106,5 +129,8 @@ bundle makes no extra engine call (it learns the dialect once per load).
   saved as xlsx, templates opening as workbooks, CSV export and its round trip through the CSV
   import, R1C1 persisting in `<calcPr>`, German entry and display, an ODS with every value
   type, formulas, styles, a merge, a hidden sheet and a named range.
+- `sheet-file/tests/it/csv_files.rs`: files in every encoding, separator, line end and quoting
+  saved byte for byte after an edit that was taken back, 3,000 generated ones among them; changed
+  cells, rows, columns, sorts, undo and sheets; what an encoding cannot hold.
 - `packages/sheet-bundle/test/files-dialect.spec.ts`, `test/headless/files-dialect.headless.test.ts`
   — the importers, exporters and commands through the bundle, the formula bar in R1C1 and German.

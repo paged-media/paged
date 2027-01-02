@@ -447,7 +447,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -683,7 +683,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -1481,7 +1481,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -2419,7 +2419,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -3315,7 +3315,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -3579,7 +3579,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -4433,7 +4433,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -4989,7 +4989,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -5211,7 +5211,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -5447,7 +5447,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -5683,7 +5683,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -5933,7 +5933,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -6183,7 +6183,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -6405,7 +6405,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -6641,7 +6641,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -6919,7 +6919,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -7155,7 +7155,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -7391,7 +7391,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -7627,7 +7627,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -7863,7 +7863,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -8099,7 +8099,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -8335,7 +8335,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -8571,7 +8571,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -8877,7 +8877,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -9142,7 +9142,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -9422,7 +9422,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -9672,7 +9672,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -9936,7 +9936,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -10186,7 +10186,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -10436,7 +10436,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -10700,7 +10700,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -10950,7 +10950,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -11214,7 +11214,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -11450,7 +11450,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -12418,7 +12418,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -13216,7 +13216,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -14042,7 +14042,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -14278,7 +14278,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -15448,7 +15448,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -15712,7 +15712,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -16538,7 +16538,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -16790,7 +16790,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -17686,7 +17686,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -18020,7 +18020,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -18972,7 +18972,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -19994,7 +19994,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -20918,7 +20918,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -21898,7 +21898,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -22130,7 +22130,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -22366,7 +22366,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -22630,7 +22630,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -22880,7 +22880,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -23118,7 +23118,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -23398,7 +23398,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -23710,7 +23710,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -24105,7 +24105,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -24333,7 +24333,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -25131,7 +25131,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -25367,7 +25367,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -26215,7 +26215,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -26445,7 +26445,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -27257,7 +27257,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -28055,7 +28055,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -28279,7 +28279,7 @@
         },
         {
           "defaults": [],
-          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+          "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
           "long": "csv-locale",
           "name": "csv_locale",
           "positional": false,
@@ -29159,7 +29159,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -29971,7 +29971,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -30221,7 +30221,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -30471,7 +30471,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -31037,7 +31037,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,
@@ -31721,7 +31721,7 @@
             },
             {
               "defaults": [],
-              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)",
+              "help": "The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)",
               "long": "csv-locale",
               "name": "csv_locale",
               "positional": false,

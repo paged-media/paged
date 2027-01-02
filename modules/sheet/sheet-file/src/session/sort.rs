@@ -38,6 +38,7 @@ use sheet_core::{CellRef, CellValue, StyleId};
 use sheet_parser::{parse, print, rewrite_fill};
 use sheet_xlsx::xtree::XNode;
 
+use super::csv_file::TextMoves;
 use super::{
     a1_of, cell_input_text, ci_text_cmp, typed_value_cmp, CellEdit, ModelParseCtx, ModelSheetNames,
     SessionError, SheetSession, SortResult, StyleSwap, T0_LOWER_CELL_CAP,
@@ -484,12 +485,22 @@ impl SheetSession {
                 self.edited.insert((e.sheet, e.row, e.col));
             }
         }
+        let texts = TextMoves {
+            sheet,
+            columns: ltr,
+            first,
+            from: x0,
+            to: x1,
+            order: order.iter().map(|&i| i as u32).collect(),
+        };
+        self.move_texts(&texts, false);
         let (changed, circular) = self.collect_changes(&changed, &circular);
         Ok(SortResult {
             changed,
             circular,
             edits,
             styles,
+            texts: self.csv.is_some().then_some(texts),
         })
     }
 

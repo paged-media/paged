@@ -61,7 +61,7 @@ Options:
           Leave a PDF's review comments out of the document it opens as
 
       --csv-locale <LANG>
-          The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)
+          The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default: the one the file shows)
 
       --cell <CELL>
           A table cell of the story to read instead, as JSON `{"tableId":"…","row":0,"col":0}` (engine ADR 1397)

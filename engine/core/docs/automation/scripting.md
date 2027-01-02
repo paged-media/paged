@@ -139,7 +139,8 @@ reads only the first pages, and `comments: false` leaves the review comments out
 `--pdf-mode`, `--pdf-max-pages` and `--no-pdf-comments`.
 
 A workbook opens with its first shown sheet on the pages. The numbers and dates of a CSV are read as
-`en-US`; `csvLocale: "de-DE"` (`--csv-locale`) reads another language's. `frame.place("figures.xlsx",
+the file shows them: with a decimal point, unless its fields are parted by semicolons and have decimal
+commas; `csvLocale: "de-DE"` (`--csv-locale`) says the language. `frame.place("figures.xlsx",
 { sheet: "Costs", range: "B2:D9" })` puts cells where the frame stands, `{ chart: 1 }` a chart.
 
 ```js

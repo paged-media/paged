@@ -138,11 +138,35 @@ describe("a wasm trap surfaces as a diagnostic [sheet.plugin.persistence]", () =
     // A boundary error passes through and leaves the engine usable.
     expect(() => engine.setCell(9, 0, 0, "1")).toThrow("out of range");
     expect(engine.listSheets()).toEqual([]);
-    expect(() => engine.listFreezePanes()).toThrow(
-      /sheet engine trapped in listFreezePanes \(memory access out of bounds\)/,
+    expect(engine.hasStopped!()).toBe(false);
+    const refusal = (call: () => unknown): Error => {
+      try {
+        call();
+      } catch (err) {
+        return err as Error;
+      }
+      throw new Error("the call went through");
+    };
+    const first = refusal(() => engine.listFreezePanes());
+    expect(first.message).toStartWith("The worksheet's engine has stopped.");
+    expect((first.cause as Error).message).toBe(
+      "sheet engine trapped in listFreezePanes (memory access out of bounds)",
     );
-    expect(() => engine.listSheets()).toThrow(/trapped in listFreezePanes/);
+    expect(engine.hasStopped!()).toBe(true);
+    expect(refusal(() => engine.listSheets())).toBe(first);
     expect(() => engine.dispose()).not.toThrow();
     expect(reached).toEqual(["list_sheets", "list_freeze_panes"]);
+  });
+
+  it("takes a stack that overflows inside the engine for a trap", async () => {
+    const { wrapEngine } = await import("../src/engine");
+    const engine = wrapEngine({
+      save_xlsx() {
+        throw new RangeError("Maximum call stack size exceeded");
+      },
+      list_sheets: () => [],
+    } as never);
+    expect(() => engine.saveXlsx()).toThrow("has stopped");
+    expect(() => engine.listSheets()).toThrow("has stopped");
   });
 });
