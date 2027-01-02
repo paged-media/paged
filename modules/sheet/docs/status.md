@@ -376,6 +376,9 @@ each published canary added is under [Releases](#releases).
   kind and draw a secondary value axis. Markers, data labels, trendlines (with R² and
   equation, fitted as LINEST fits), error bars, logarithmic, reversed and date axes, axis
   crossings, gridlines, legend positions and the chart style's theme colours follow Excel.
+  Categories of several levels (a year over its quarters) are grouped below the axis, or beside
+  the bars, with lines between the groups; an axis that keeps them in one label stacks them
+  there.
   Colour and text roles carry document swatch and style references, which the page uses.
   Sparklines (line, column, win/loss) are read and drawn in the grid, not yet on the page; a chartsheet is a tab kind (the workbook panel labels it,
   its chart is listed, drawn and written back like any chart); 172 of 172 corpus charts

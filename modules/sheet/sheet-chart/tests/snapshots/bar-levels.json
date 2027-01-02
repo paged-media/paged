@@ -1,0 +1,534 @@
+{
+  "heightPt": 240.0,
+  "prims": [
+    {
+      "kind": "line",
+      "pts": [
+        [
+          75.45,
+          10.0
+        ],
+        [
+          75.45,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          102.905,
+          10.0
+        ],
+        [
+          102.905,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          130.36,
+          10.0
+        ],
+        [
+          130.36,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          157.815,
+          10.0
+        ],
+        [
+          157.815,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          185.27,
+          10.0
+        ],
+        [
+          185.27,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          212.725,
+          10.0
+        ],
+        [
+          212.725,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          240.18,
+          10.0
+        ],
+        [
+          240.18,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          267.635,
+          10.0
+        ],
+        [
+          267.635,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          295.09,
+          10.0
+        ],
+        [
+          295.09,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          322.545,
+          10.0
+        ],
+        [
+          322.545,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          350.0,
+          10.0
+        ],
+        [
+          350.0,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          75.45,
+          10.0
+        ],
+        [
+          75.45,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "0",
+      "sizePt": 9.0,
+      "x": 75.45,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "1",
+      "sizePt": 9.0,
+      "x": 102.905,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "2",
+      "sizePt": 9.0,
+      "x": 130.36,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "3",
+      "sizePt": 9.0,
+      "x": 157.815,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "4",
+      "sizePt": 9.0,
+      "x": 185.27,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "5",
+      "sizePt": 9.0,
+      "x": 212.725,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "6",
+      "sizePt": 9.0,
+      "x": 240.18,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "7",
+      "sizePt": 9.0,
+      "x": 267.635,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "8",
+      "sizePt": 9.0,
+      "x": 295.09,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "9",
+      "sizePt": 9.0,
+      "x": 322.545,
+      "y": 231.3
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "10",
+      "sizePt": 9.0,
+      "x": 350.0,
+      "y": 231.3
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "Market",
+      "sizePt": 9.0,
+      "x": 71.45,
+      "y": 206.933
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "Station",
+      "sizePt": 9.0,
+      "x": 71.45,
+      "y": 171.7
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "Square",
+      "sizePt": 9.0,
+      "x": 71.45,
+      "y": 136.467
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "North",
+      "sizePt": 9.0,
+      "x": 71.45,
+      "y": 101.233
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "South",
+      "sizePt": 9.0,
+      "x": 71.45,
+      "y": 66.0
+    },
+    {
+      "anchor": "end",
+      "kind": "text",
+      "role": "tick",
+      "s": "Mitte",
+      "sizePt": 9.0,
+      "x": 71.45,
+      "y": 30.767
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Salzburg",
+      "sizePt": 9.0,
+      "upward": true,
+      "x": 30.75,
+      "y": 186.167
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Linz",
+      "sizePt": 9.0,
+      "upward": true,
+      "x": 30.75,
+      "y": 133.317
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Munich",
+      "sizePt": 9.0,
+      "upward": true,
+      "x": 30.75,
+      "y": 80.467
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Berlin",
+      "sizePt": 9.0,
+      "upward": true,
+      "x": 30.75,
+      "y": 27.617
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Austria",
+      "sizePt": 9.0,
+      "upward": true,
+      "x": 16.35,
+      "y": 168.55
+    },
+    {
+      "anchor": "middle",
+      "kind": "text",
+      "role": "tick",
+      "s": "Germany",
+      "sizePt": 9.0,
+      "upward": true,
+      "x": 16.35,
+      "y": 62.85
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          75.45,
+          221.4
+        ],
+        [
+          6.0,
+          221.4
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          75.45,
+          150.933
+        ],
+        [
+          20.4,
+          150.933
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          75.45,
+          115.7
+        ],
+        [
+          6.0,
+          115.7
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          75.45,
+          45.233
+        ],
+        [
+          20.4,
+          45.233
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "kind": "line",
+      "pts": [
+        [
+          75.45,
+          10.0
+        ],
+        [
+          6.0,
+          10.0
+        ]
+      ],
+      "stroke": "#D9D9D9",
+      "strokeW": 0.75
+    },
+    {
+      "fill": "#4472C4",
+      "h": 14.093,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 137.275,
+      "x": 75.45,
+      "y": 196.737
+    },
+    {
+      "fill": "#4472C4",
+      "h": 14.093,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 192.185,
+      "x": 75.45,
+      "y": 161.503
+    },
+    {
+      "fill": "#4472C4",
+      "h": 14.093,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 82.365,
+      "x": 75.45,
+      "y": 126.27
+    },
+    {
+      "fill": "#4472C4",
+      "h": 14.093,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 247.095,
+      "x": 75.45,
+      "y": 91.037
+    },
+    {
+      "fill": "#4472C4",
+      "h": 14.093,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 109.82,
+      "x": 75.45,
+      "y": 55.803
+    },
+    {
+      "fill": "#4472C4",
+      "h": 14.093,
+      "kind": "rect",
+      "stroke": null,
+      "strokeW": 0.0,
+      "w": 164.73,
+      "x": 75.45,
+      "y": 20.57
+    }
+  ],
+  "widthPt": 360.0
+}

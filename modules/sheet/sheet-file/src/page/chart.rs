@@ -365,7 +365,9 @@ pub fn draw_chart(
             let m = metrics.get(n).copied().flatten();
             let m = m.unwrap_or_else(|| TextMetrics::estimate(l.s, l.size));
             n += 1;
-            let bounds = l.bounds(&m, at, geom.width_pt);
+            // A turn is written in the spread's coordinates.
+            let turned = (l.upward && spread_known).then(|| l.turned(&m, at));
+            let bounds = turned.map_or_else(|| l.bounds(&m, at, geom.width_pt), |t| t.0);
             let [top, left, bottom, right] = bounds.map(|v| v as f32);
             out.ops.push(Mutation::InsertTextFrame {
                 page_id: at.page.clone(),
@@ -375,6 +377,13 @@ pub fn draw_chart(
                 handle: handle.clone(),
             });
             let frame = format!("$h:{handle}");
+            if let Some((_, m)) = turned {
+                out.ops.push(set(
+                    &ElementId::TextFrame(frame.clone()),
+                    PropertyPath::FrameTransform,
+                    Value::Transform(Some(m.map(|v| v as f32))),
+                ));
+            }
             l.pour(&frame, &mut pours);
             members.push(ElementId::TextFrame(frame));
             out.bind(
@@ -434,6 +443,8 @@ struct Label<'a> {
     font: Option<&'a str>,
     paragraph_style: Option<&'a str>,
     character_style: Option<&'a str>,
+    /// Turned to the left about its anchor, to be read from the bottom up.
+    upward: bool,
 }
 
 impl<'a> Label<'a> {
@@ -451,6 +462,7 @@ impl<'a> Label<'a> {
             font,
             paragraph_style,
             character_style,
+            upward,
             ..
         } = p
         else {
@@ -469,6 +481,7 @@ impl<'a> Label<'a> {
             font: font.as_deref(),
             paragraph_style: paragraph_style.as_deref(),
             character_style: character_style.as_deref(),
+            upward: *upward,
         })
     }
 
@@ -488,6 +501,26 @@ impl<'a> Label<'a> {
         }
         let top = at.top + self.y - line;
         [top, left, top + line + LABEL_FIT_PT, left + w]
+    }
+
+    /// The upright frame of a label read from the bottom up, and the
+    /// transform that turns it about its middle, in the page's spread.
+    fn turned(&self, m: &TextMetrics, at: &Place) -> (Bounds, [f64; 6]) {
+        let w = m.advance.max(0.0) + LABEL_SLACK_PT;
+        let line = (m.ascender - m.descender).max(self.size) + LABEL_FIT_PT;
+        // Turned, its descent is right of the anchor as it was below it.
+        let along = match self.anchor {
+            TextAnchor::Start => -w / 2.0,
+            TextAnchor::Middle => 0.0,
+            TextAnchor::End => w / 2.0,
+        };
+        let (x, y) = (
+            at.left + self.x - (line / 2.0 - LABEL_FIT_PT),
+            at.top + self.y + along,
+        );
+        let (sx, sy) = (x + at.page_origin.0, y + at.page_origin.1);
+        let frame = [y - line / 2.0, x - w / 2.0, y + line / 2.0, x + w / 2.0];
+        (frame, [0.0, -1.0, 1.0, 0.0, sx - sy, sy + sx])
     }
 
     /// Its text, set at the chart's size and justified to its anchor. A

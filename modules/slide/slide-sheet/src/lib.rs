@@ -702,6 +702,7 @@ fn write_series(ser: &mut El, d: &SeriesData) -> Result<(), String> {
             strings: numbers.is_none().then(|| cats.clone()),
             numbers,
             format,
+            ..DataOut::default()
         };
         let el = dw::fragment(&dw::data_xml(tag, &out))?;
         dw::put_child(ser, Ns::C, tag, Some(el), dw::ORDER_SER);
@@ -724,8 +725,8 @@ fn write_series(ser: &mut El, d: &SeriesData) -> Result<(), String> {
         let out = DataOut {
             formula: Some(f),
             numbers: Some(values.clone()),
-            strings: None,
             format,
+            ..DataOut::default()
         };
         let el = dw::fragment(&dw::data_xml(tag, &out))?;
         dw::put_child(ser, Ns::C, tag, Some(el), dw::ORDER_SER);
