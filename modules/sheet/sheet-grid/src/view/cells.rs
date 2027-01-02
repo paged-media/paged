@@ -116,22 +116,11 @@ pub(super) fn paint(
         }
     }
 
-    let mut rules = Vec::new();
-    for r in grid.gridlines.h.iter().filter(|r| pane.y.reaches(r.at)) {
-        if let Some((from, to)) = pane.x.part(r.from, r.to) {
-            let y = pane.y.place(r.at);
-            rules.extend([PathSeg::Move(from, y), PathSeg::Line(to, y)]);
-        }
-    }
-    for r in grid.gridlines.v.iter().filter(|r| pane.x.reaches(r.at)) {
-        if let Some((from, to)) = pane.y.part(r.from, r.to) {
-            let x = pane.x.place(r.at);
-            rules.extend([PathSeg::Move(x, from), PathSeg::Line(x, to)]);
-        }
-    }
+    let rules = rules(grid, view, pane, &cells);
     if !rules.is_empty() {
+        let color = if view.print { TEXT } else { GRID };
         out.items
-            .push(ViewItem::Stroke(rules, StrokeStyle::solid(0.5, GRID)));
+            .push(ViewItem::Stroke(rules, StrokeStyle::solid(0.5, color)));
     }
 
     for c in &cells {
@@ -164,6 +153,86 @@ pub(super) fn paint(
                 .push(ViewItem::Stroke(line, StrokeStyle::solid(1.25, FREEZE)));
         }
     }
+}
+
+/// The parts of a pane's edges that have no grid line, for each edge.
+struct Gaps(Vec<Vec<(f32, f32)>>);
+
+impl Gaps {
+    fn new(edges: &[f32]) -> Self {
+        Gaps(vec![Vec::new(); edges.len()])
+    }
+
+    /// Leave `from` to `to` out at the edge at `at`.
+    fn add(&mut self, edges: &[f32], at: f32, from: f32, to: f32) {
+        const NEAR: f32 = 0.01;
+        let i = edges.partition_point(|e| *e < at - NEAR);
+        if edges.get(i).is_none_or(|e| (e - at).abs() > NEAR) {
+            return;
+        }
+        match self.0[i].last_mut() {
+            Some(last) if (last.0 - NEAR..=last.1 + NEAR).contains(&from) => {
+                last.1 = last.1.max(to);
+            }
+            _ => self.0[i].push((from, to)),
+        }
+    }
+
+    /// What is left of a line from `from` to `to` on the edge at `at`.
+    fn left(&self, edges: &[f32], at: f32, from: f32, to: f32) -> Vec<(f32, f32)> {
+        let i = edges.partition_point(|e| *e < at);
+        let mut gaps = self.0.get(i).cloned().unwrap_or_default();
+        gaps.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (mut out, mut from) = (Vec::new(), from);
+        for (start, end) in gaps {
+            if start > from {
+                out.push((from, start.min(to)));
+            }
+            from = from.max(end);
+        }
+        out.push((from, to));
+        out.retain(|(from, to)| from < to);
+        out
+    }
+}
+
+/// The grid lines: at the edges of the tracks, and none around a cell with a
+/// fill, as Excel shows and prints them. Cells over a page frame have them at
+/// every edge, as the frame does.
+fn rules(grid: &GridScene, view: &SheetView, pane: &Pane<'_>, cells: &[Cell<'_>]) -> Vec<PathSeg> {
+    let lines = &grid.gridlines;
+    if lines.h.is_empty() && lines.v.is_empty() {
+        return Vec::new();
+    }
+    let (xs, ys) = (&pane.x.at, &pane.y.at);
+    let (mut across, mut down) = (Gaps::new(ys), Gaps::new(xs));
+    for c in cells.iter().filter(|_| !view.page) {
+        if c.style.is_some_and(|s| s.fill_rgb.is_some()) {
+            let r = c.rect;
+            across.add(ys, r.y, r.x, r.right());
+            across.add(ys, r.bottom(), r.x, r.right());
+            down.add(xs, r.x, r.y, r.bottom());
+            down.add(xs, r.right(), r.y, r.bottom());
+        }
+    }
+    let mut out = Vec::new();
+    for r in lines.h.iter().filter(|r| pane.y.reaches(r.at)) {
+        if let Some((from, to)) = pane.x.part(r.from, r.to) {
+            let y = pane.y.place(r.at);
+            for (from, to) in across.left(ys, y, from, to) {
+                out.extend([PathSeg::Move(from, y), PathSeg::Line(to, y)]);
+            }
+        }
+    }
+    for r in lines.v.iter().filter(|r| pane.x.reaches(r.at)) {
+        if let Some((from, to)) = pane.y.part(r.from, r.to) {
+            let x = pane.x.place(r.at);
+            for (from, to) in down.left(xs, x, from, to) {
+                out.extend([PathSeg::Move(x, from), PathSeg::Line(x, to)]);
+            }
+        }
+    }
+    out
 }
 
 /// A triangle in the corner of each cell with a comment.

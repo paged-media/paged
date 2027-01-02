@@ -60,9 +60,9 @@ mod view;
 pub use look::{DocumentLook, StyleLook};
 pub use tracks::{SheetTracks, Tracks};
 pub use view::{
-    object_at, object_box, row_heading_width_pt, view_scene, Area, CellAt, FilterButton, Guide,
-    GuideAxis, Marks, ObjectAt, ObjectKind, ObjectMark, Reference, SheetObject, SheetObjects,
-    SheetRect, SheetView, ViewWindow,
+    object_at, object_box, page_scene, row_heading_width_pt, view_scene, Area, CellAt,
+    FilterButton, Guide, GuideAxis, Marks, ObjectAt, ObjectKind, ObjectMark, Reference,
+    SheetObject, SheetObjects, SheetRect, SheetView, Strip, Strips, ViewWindow,
 };
 
 use sheet_core::{Align, CellValue, SheetId, SheetModel};

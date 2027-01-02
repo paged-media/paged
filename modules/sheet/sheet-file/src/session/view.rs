@@ -21,6 +21,7 @@
 //! engine draws of it, and a window moved by points.
 
 mod look;
+pub mod print;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -43,6 +44,7 @@ pub(super) struct ViewCache {
     /// engine write.
     tracks: RefCell<HashMap<SheetId, Rc<SheetTracks>>>,
     pub(super) objects: super::drawn::ObjectCache,
+    print: print::PrintCache,
 }
 
 impl ViewCache {
@@ -250,6 +252,7 @@ impl SheetSession {
         let tracks = self.tracks_of(sheet);
         let view = SheetView {
             page: window.page,
+            print: false,
             width_pt: window.width_pt as f32,
             height_pt: window.height_pt as f32,
             scroll: (scroll.0 as f32, scroll.1 as f32),

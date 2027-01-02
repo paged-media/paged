@@ -75,6 +75,7 @@ pub(super) fn grid(top: u32, freeze: (u32, u32)) -> GridScene {
 pub(super) fn view(scroll: (f32, f32)) -> SheetView {
     SheetView {
         page: false,
+        print: false,
         width_pt: 300.0,
         height_pt: 200.0,
         scroll,
