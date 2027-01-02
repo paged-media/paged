@@ -46,7 +46,7 @@ test.describe("journey · a workbook of its own", () => {
     // 2. A second sheet reads the first.
     await sheet.renameTab("Sheet1", "Inputs");
     await page.getByTestId("sheet-add").click();
-    await sheet.renameTab("Sheet1", "Report");
+    await sheet.renameTab("Sheet2", "Report");
     await sheet.goTo("B2");
     await sheet.enter("=SUM(Inputs!A1:A2)");
     await expect(sheet.cell("B2")).toHaveText("9");
