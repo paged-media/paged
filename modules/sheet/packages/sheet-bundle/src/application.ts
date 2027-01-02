@@ -94,10 +94,11 @@ export function contributeApplication(
     component: makeWorksheetEditor({ host, session, ui }),
     when: () => active,
   });
+  const cellsAreShown = () => workbookIsOpen() && ui.shown().printing === null;
   const command = (
     id: keyof typeof COMMANDS & string,
     run: () => SessionResult | void | Promise<SessionResult | void>,
-    when = () => active && workbookIsOpen(),
+    when = () => active && cellsAreShown(),
   ) =>
     host.contribute.command({
       id: `${C}.${id}`,
@@ -114,7 +115,10 @@ export function contributeApplication(
   command("zoom100", () => ui.zoom.set(1));
   command("renameSheet", () => ui.askName(session.state().activeSheet));
   for (const [id, run, offered] of objectCommands(host, session, ui))
-    command(id, run, () => active && workbookIsOpen() && (offered?.() ?? true));
+    command(id, run, () => active && cellsAreShown() && (offered?.() ?? true));
+  const pages = () => active && workbookIsOpen();
+  command("pageSetup", () => ui.print("setup"), pages);
+  command("exportPdf", () => ui.print("pdf"), pages);
 
   const subs: { dispose(): void }[] = [];
   const begin = () => {
@@ -145,16 +149,17 @@ export function contributeApplication(
       scope: { editContext: "sheet" },
     });
     // The workbook is the document: its menus, bar, keys and the panels that
-    // answer for its cells apply wherever the focus is.
+    // answer for its cells apply wherever the focus is, while there are cells
+    // to see.
     let held = false;
     const sync = () => {
-      const open = workbookIsOpen();
+      const open = cellsAreShown();
       if (open === held) return;
       held = open;
       host.shell.setDocumentContext(open ? "sheet" : null);
     };
     if (host.supports("shell.documentContext@1")) {
-      subs.push(session.onDidChange(sync));
+      subs.push(session.onDidChange(sync), { dispose: ui.subscribe(sync) });
       sync();
     }
   };

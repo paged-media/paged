@@ -75,6 +75,7 @@ import type {
   SessionResult,
   SessionState,
 } from "./session-state";
+import type { Printing } from "./printing";
 import type { SheetTabs } from "./sheet-tabs";
 import type { PasteOptions, SessionNotice } from "./session-helpers";
 import type { AutoFit } from "./autofit";
@@ -82,7 +83,7 @@ import type { Worksheets } from "./worksheet";
 import type { SnapshotReview } from "./snapshot-review";
 
 export interface WorkbookSession
-  extends DataToolsApi, SheetTabs, Worksheets, AutoFit {
+  extends DataToolsApi, SheetTabs, Printing, Worksheets, AutoFit {
   /** Read the current state snapshot. */
   state(): SessionState;
   /** Subscribe to state changes (the panel's render trigger). The

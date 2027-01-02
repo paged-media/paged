@@ -190,6 +190,44 @@ describe("a workbook's application", () => {
     expect(areas).toThrow("no print area");
   });
 
+  it.skipIf(!built)("breaks a page at the active cell", async () => {
+    covers(
+      "command:media.paged.sheet.command.insertPageBreak",
+      "command:media.paged.sheet.command.removePageBreaks",
+    );
+    const { session, run } = await application();
+    await session.newWorkbook();
+    session.selectCell(4, 2);
+    const breaks = () => session.pageSetup(0)!.breaks;
+    await run("insertPageBreak");
+    expect(breaks()).toEqual({ rows: [4], cols: [2] });
+    await run("removePageBreaks");
+    expect(breaks()).toEqual({ rows: [], cols: [] });
+  });
+
+  it.skipIf(!built)(
+    "shows its pages in the place of the cells, which then take no command",
+    async () => {
+      covers(
+        "command:media.paged.sheet.command.pageSetup",
+        "command:media.paged.sheet.command.exportPdf",
+      );
+      const { session, app, run, contexts } = await application();
+      expect(await run("pageSetup")).toBe(false);
+      await session.newWorkbook();
+      expect(contexts.at(-1)).toBe("sheet");
+      await run("pageSetup");
+      expect(app.ui.shown().printing).toBe("setup");
+      expect(contexts.at(-1)).toBeNull();
+      expect(await run("zoomIn")).toBe(false);
+      await run("exportPdf");
+      expect(app.ui.shown().printing).toBe("pdf");
+      app.ui.print(null);
+      expect(contexts.at(-1)).toBe("sheet");
+      expect(await run("zoomIn")).toBe(true);
+    },
+  );
+
   it.skipIf(!built)(
     "puts a picture and a chart on the sheet, orders and deletes them",
     async () => {

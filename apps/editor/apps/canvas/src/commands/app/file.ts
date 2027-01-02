@@ -32,6 +32,7 @@ import {
   type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
+import { PAGED_FILE_PRINT } from "../../app/print-pdf";
 import { openRecentDialog } from "../../panels/review/open-recent-dialog";
 import type {
   CommandContribution,
@@ -155,6 +156,9 @@ export const FILE_KEYBINDINGS: KeybindingContribution[] = [
   // Unbound, the browser would open the file over the editor.
   { key: "cmd+o", command: PAGED_FILE_OPEN_IDML },
   { key: "ctrl+o", command: PAGED_FILE_OPEN_IDML },
+  // Unbound, it would print the editor's own screen.
+  { key: "cmd+p", command: PAGED_FILE_PRINT },
+  { key: "ctrl+p", command: PAGED_FILE_PRINT },
   // Cmd+S saves; Cmd+Shift+S is Save as, which is Save a copy… in the
   // general editor. The IDML export has no key: an interchange copy is not
   // a save.
