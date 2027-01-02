@@ -267,8 +267,9 @@ each published canary added is under [Releases](#releases).
   restored on re-import only while the concrete colour is unchanged. `get_cell_visual` and
   `named_styles` read the model. Both surfaces draw it from the same lowered style: the grid
   paints the 18 patterns, gradients, diagonals, rotated and stacked text, indent, shrink-to-fit,
-  strike-through, super- and subscript, double underlines and rich-text runs (each run in its
-  own font); the page table names a document swatch instead of minting one, applies the
+  strike-through, super- and subscript, double underlines and rich-text runs, of a shared string
+  and of a cell's own (`inlineStr`). Each run is in its own font; what it does not say is the
+  workbook's base font's, as in Excel. The page table names a document swatch instead of minting one, applies the
   document character, paragraph and cell styles as they are, writes the cells' own text
   formatting (face, size, colour, strike-through, super/subscript, alignment, indent, the
   repeat-fill tab) as direct properties on the cell's text and each rich-text run's range

@@ -477,8 +477,9 @@ pub fn resolve_visual(
     a
 }
 
-/// A rich-text run's effective style: the cell's resolved style with the
-/// run's font facets.
+/// A rich-text run's effective style: the cell's resolved style in the run's
+/// own font. What the run does not say of it is the workbook's base font's
+/// and not the cell's, as in Excel.
 pub fn run_attrs(
     base: &VisualAttrs,
     font: &FontSpec,
@@ -492,17 +493,6 @@ pub fn run_attrs(
     a.font_size_pt = None;
     a.font_name = None;
     apply_font(&mut a, font, default_font, palette);
-    if a.text_rgb.is_none() {
-        a.text_rgb = base.text_rgb.clone();
-        a.text_swatch = base.text_swatch.clone();
-        a.text_theme = base.text_theme.clone();
-    }
-    if a.font_size_pt.is_none() && font.size.is_none() {
-        a.font_size_pt = base.font_size_pt;
-    }
-    if a.font_name.is_none() && font.name.is_none() {
-        a.font_name = base.font_name.clone();
-    }
     a
 }
 

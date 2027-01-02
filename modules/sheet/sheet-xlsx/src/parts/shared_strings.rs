@@ -170,11 +170,25 @@ pub fn rich_text_at(xml: &[u8], index: usize) -> Result<Option<RichText>, XlsxEr
     let Some(si) = kids.iter().filter(|k| k.local == "si").nth(index) else {
         return Ok(None);
     };
-    rich_text_of(xml, si).map(Some)
+    runs_of(xml, &crate::splice::children_of(xml, si)?.0).map(Some)
 }
 
-/// The runs of one `<si>` span.
-fn rich_text_of(xml: &[u8], si: &crate::splice::Span) -> Result<RichText, XlsxError> {
+/// A cell's own `<is>` as a [`RichText`] when a run of it is formatted.
+pub(crate) fn rich_inline(is: &[u8]) -> Result<Option<RichText>, XlsxError> {
+    if !has_formats(is) {
+        return Ok(None);
+    }
+    let rich = runs_of(is, &crate::splice::root_children(is)?.0)?;
+    Ok((!rich.is_plain()).then_some(rich))
+}
+
+/// Whether the bytes of a string may hold a formatted run.
+fn has_formats(bytes: &[u8]) -> bool {
+    bytes.windows(3).any(|w| w == b"rPr")
+}
+
+/// The runs among the children of an `<si>` or an `<is>`.
+fn runs_of(xml: &[u8], parts: &[crate::splice::Span]) -> Result<RichText, XlsxError> {
     use crate::splice::children_of;
     let text_of = |span: &crate::splice::Span| -> String {
         let all = parse(
@@ -190,9 +204,8 @@ fn rich_text_of(xml: &[u8], si: &crate::splice::Span) -> Result<RichText, XlsxEr
         .unwrap_or_default();
         all.to_string()
     };
-    let (parts, _) = children_of(xml, si)?;
     let mut out = RichText::default();
-    for p in &parts {
+    for p in parts {
         match p.local.as_str() {
             "t" => out.runs.push(RichRun {
                 text: text_of(p),
@@ -224,12 +237,11 @@ pub fn rich_strings(xml: &[u8]) -> Result<std::collections::BTreeMap<u32, RichTe
     let (kids, _) = root_children(xml)?;
     let mut out = std::collections::BTreeMap::new();
     for (i, si) in kids.iter().filter(|k| k.local == "si").enumerate() {
-        let bytes = &xml[si.start..si.end];
-        if !bytes.windows(3).any(|w| w == b"rPr") {
+        if !has_formats(&xml[si.start..si.end]) {
             continue;
         }
-        let rich = rich_text_of(xml, si)?;
-        if rich.runs.iter().any(|r| r.rpr.is_some()) {
+        let rich = runs_of(xml, &crate::splice::children_of(xml, si)?.0)?;
+        if !rich.is_plain() {
             out.insert(i as u32, rich);
         }
     }

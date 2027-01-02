@@ -34,7 +34,7 @@
     corpus: ["corpus/xlsx-corpus/02-formulas.xlsx"]
 
 - id: sheet.xlsx.shared-strings
-  title: sharedStrings.xml <-> string interner (plain + preserved rich-text runs)
+  title: sharedStrings.xml and a cell's own string <-> string interner (plain + preserved rich-text runs)
   tier: parsed
   status: implemented
   # Rich-text <r> runs concatenate to a single string for the model; the
@@ -43,7 +43,10 @@
   note: "rich-text runs concatenate for the model; original bytes preserved verbatim"
   provenance: ["ECMA-376 §18.4"]
   tests:
-    rust: ["sheet-conformance/tests/it/xlsx_roundtrip.rs::sheet_xlsx_shared_strings"]
+    rust:
+      - "sheet-conformance/tests/it/xlsx_roundtrip.rs::sheet_xlsx_shared_strings"
+      - "sheet-xlsx/src/parts/worksheet.rs::a_cells_own_string_keeps_its_runs__feat__sheet_xlsx_shared_strings"
+      - "sheet-file/tests/it/surface.rs::a_cells_own_rich_string_is_set_in_its_runs__feat__sheet_xlsx_shared_strings"
     corpus: ["corpus/xlsx-corpus/02-formulas.xlsx"]
 
 - id: sheet.xlsx.styles
