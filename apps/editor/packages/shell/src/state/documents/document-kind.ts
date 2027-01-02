@@ -237,6 +237,14 @@ export function useKindDocument(): KindDocument | null {
   return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
 }
 
+/** Which document the application has open, by its key; null for none. It
+ *  changes as one is opened or closed, and not with every edit. */
+export function useKindDocumentKey(): string | null {
+  const scope = useEditorScope();
+  const read = () => kindDocumentOf(scope)?.key ?? null;
+  return useSyncExternalStore((l) => onKindDocument(scope, l), read, read);
+}
+
 /** Where an application with documents of its own stands: its first one is
  *  on its way, one is being opened and nothing else is there, one is open,
  *  or none is (closed, or it could not be made). */
