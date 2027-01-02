@@ -219,6 +219,59 @@ describe.skipIf(!blitzPresent)("a web document", () => {
     quick.dispose();
   });
 
+  // A write that fails is a refusal (`applied: false`) or a host that does
+  // not answer (a rejection): either way what was typed is still to be saved.
+  for (const [how, breaking] of [
+    ["is refused", 1],
+    ["breaks off", 1],
+    ["breaks off while the pages follow", 2],
+  ] as const)
+    it(`keeps what was typed for the next save when a write ${how}`, async () => {
+      await kind.newDocument();
+      const frame = web.get().frame!;
+      // One application follows the document.
+      web.dispose();
+      let left = 0;
+      const document = new Proxy(host.document, {
+        get(own, door) {
+          const value = Reflect.get(own, door) as unknown;
+          if (door !== "mutate")
+            return typeof value === "function" ? value.bind(own) : value;
+          return async (...args: Parameters<typeof own.mutate>) => {
+            left -= 1;
+            if (left !== 0) return own.mutate(...args);
+            if (how === "is refused")
+              return { applied: false, error: "no such frame" };
+            throw new Error("the engine did not answer");
+          };
+        },
+      });
+      const broken = Object.create(host, {
+        document: { value: document },
+        forDocument: { value: () => broken },
+      }) as BundleHost;
+      const own = createWebDocument(broken, {
+        engine: async () => engine,
+        pauseMs: 60_000,
+      });
+      await own.begin(frame);
+      const text = LINES.repeat(80);
+      own.write("html", text);
+      left = breaking;
+      await expect(own.flush()).rejects.toThrow(
+        "The source could not be put into the document",
+      );
+      expect(own.get()).toMatchObject({ html: text });
+      expect(own.get().problem).toBeTruthy();
+
+      await own.flush();
+      expect((await loadWebSource(host, frame))!.html).toBe(text);
+      expect(own.get()).toMatchObject({ html: text, problem: null });
+      expect(own.get().pages).toBeGreaterThan(1);
+      expect(await sizes()).toHaveLength(own.get().pages);
+      own.dispose();
+    });
+
   it("opens an HTML file on its paper and says what was taken out", async () => {
     await kind.open({
       name: "flyer.html",
