@@ -82,6 +82,7 @@ export function engineDocument(
       source.css,
       source.vars,
       source.options,
+      source.layout ?? null,
       hasBound ? bound : null,
     ]),
   );

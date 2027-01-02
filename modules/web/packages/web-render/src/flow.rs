@@ -43,9 +43,11 @@ use blitz_html::HtmlDocument;
 use blitz_traits::shell::{ColorScheme, Viewport};
 use serde::{Deserialize, Serialize};
 
-use crate::break_rules::{apply_page_box, Between, BreakRules, Within};
+use crate::break_rules::{apply_page_box, BreakRules};
 use crate::capture::{capture_resolved, render_html};
 use crate::display_list::{WebDisplayList, WebDrawCmd, WebGlyphRun, WebGradient, WebImage};
+use crate::page_css::{Between, Within};
+use crate::sheet::MAX_PAGES;
 use crate::wire::{RectPt, SceneLayer, ScenePathSeg};
 
 /// CSS px → content points (the capture's `PX_TO_PT`, 1px = 1/96in, 1pt = 1/72in).
@@ -149,6 +151,49 @@ pub fn render_web_flow_variable_rooted(
     frames: &[(u32, u32)],
     flow_root: Option<&str>,
 ) -> FlowResult {
+    thread(html, Chain::Frames(frames), flow_root)
+}
+
+/// How many frames of `size` the flow takes, at least one and at most
+/// [`MAX_PAGES`]: the pages of a source that is a document of its own. Frames
+/// at the end that would show nothing are not counted. What fits no frame of
+/// that size and cannot be cut (a tall picture) ends the count at the frame it
+/// stands in, since no further one would show more.
+pub fn pages_needed(html: &str, size: (u32, u32), flow_root: Option<&str>) -> usize {
+    if size.0 == 0 || size.1 == 0 {
+        return 1;
+    }
+    let pages = thread(html, Chain::AsNeeded(size), flow_root).frames;
+    let shows = |dl: &WebDisplayList| paints_content(dl, size);
+    pages.iter().rposition(shows).map_or(1, |last| last + 1)
+}
+
+/// The frames a flow is threaded through.
+#[derive(Clone, Copy)]
+enum Chain<'a> {
+    /// These, in this order.
+    Frames(&'a [(u32, u32)]),
+    /// As many of one size as the content takes.
+    AsNeeded((u32, u32)),
+}
+
+impl Chain<'_> {
+    fn len(&self) -> usize {
+        match self {
+            Chain::Frames(frames) => frames.len(),
+            Chain::AsNeeded(_) => MAX_PAGES,
+        }
+    }
+
+    fn size(&self, at: usize) -> (u32, u32) {
+        match self {
+            Chain::Frames(frames) => frames[at],
+            Chain::AsNeeded(size) => *size,
+        }
+    }
+}
+
+fn thread(html: &str, chain: Chain, flow_root: Option<&str>) -> FlowResult {
     // Serialize shaping in test builds (see `capture::SHAPE_LOCK`). This is the
     // variable-flow shaping entry (it resolves + captures directly, not via
     // `render_html`, so there is no nested lock / deadlock).
@@ -187,44 +232,64 @@ pub fn render_web_flow_variable_rooted(
 
     // A viewport tall enough that no frame's remainder is culled before we
     // slice it to the frame band.
-    let tall = frames.iter().map(|&(_, h)| h).max().unwrap_or(1).max(4096);
+    let tall = match chain {
+        Chain::Frames(frames) => frames.iter().map(|&(_, h)| h).max().unwrap_or(1),
+        Chain::AsNeeded((_, h)) => h,
+    }
+    .max(4096);
 
-    let mut out_frames = Vec::with_capacity(frames.len());
+    let first_rules = doc.query_selector("meta[name=paged-layout]");
+    let root = flow_root_id(&doc, flow_root)
+        .filter(|_| chain.len() > 0 && !matches!(first_rules, Ok(Some(_))));
+    if let Some(root) = root {
+        doc.set_viewport(Viewport::new(
+            chain.size(0).0,
+            tall,
+            1.0,
+            ColorScheme::Light,
+        ));
+        crate::resources::resolve(&mut doc);
+        crate::bare_text::wrap(&mut doc, root);
+    }
+
+    let mut out_frames = Vec::new();
     let mut content_bottom_pt = 0.0f32;
     let mut overset = false;
 
-    for (fi, &(w, h)) in frames.iter().enumerate() {
+    for fi in 0..chain.len() {
+        let (w, h) = chain.size(fi);
         doc.set_viewport(Viewport::new(w, tall, 1.0, ColorScheme::Light));
         crate::resources::resolve(&mut doc);
 
         // The page area ends `@page margin-bottom` above the frame's bottom.
         let limit_px = (h as f32 - page.bottom()).max(0.0);
         let h_pt = limit_px * PX_TO_PT;
-        let is_last = fi + 1 == frames.len();
+        let mut is_last = fi + 1 == chain.len();
 
         // The last frame keeps everything up to its height (content beyond is
-        // overset; an overset last frame is cut below, after its paint). A non-last frame is cut by `plan_frame_cut`: the full
-        // blocks it consumes PLUS a mid-block line split of the straddling
-        // plain-text paragraph (rung 3) — the cut aligns to exactly what we
-        // then delete/split, so no block or line straddle-duplicates. The cut
+        // overset; an overset last frame is cut below, after its paint). A
+        // non-last frame is cut by `plan_frame_cut`: the full blocks it
+        // consumes PLUS a mid-block line split of the straddling plain-text
+        // paragraph (rung 3) — the cut aligns to exactly what we then
+        // delete/split, so no block or line straddle-duplicates. The cut
         // reads layout only, so it is planned before the paint.
-        //
+        let plan = || plan_frame_cut(&doc, limit_px, flow_root, &rules);
+        let mut cut = (!is_last).then(plan);
+        // As many as needed: this is the last one where nothing is left, or
+        // where nothing more would come in.
+        if let (Chain::AsNeeded(_), Some(c)) = (chain, &cut) {
+            if !c.left || c.is_empty() {
+                is_last = true;
+                cut = None;
+            }
+        }
         // A forced break (`break-before/after: page|column`) also ends the
         // LAST frame: what follows it is overset.
-        let (cut_pt, cut, forced_last) = if is_last {
-            if rules.is_empty() {
-                (h_pt, None, false)
-            } else {
-                let c = plan_frame_cut(&doc, limit_px, flow_root, &rules);
-                if c.forced {
-                    (c.cut_px * PX_TO_PT, None, true)
-                } else {
-                    (h_pt, None, false)
-                }
-            }
-        } else {
-            let c = plan_frame_cut(&doc, limit_px, flow_root, &rules);
-            (c.cut_px * PX_TO_PT, Some(c), false)
+        let forced = (is_last && !rules.is_empty()).then(plan);
+        let (cut_pt, forced_last) = match (&cut, forced.filter(|c| c.forced)) {
+            (Some(c), _) => (c.cut_px * PX_TO_PT, false),
+            (None, Some(c)) => (c.cut_px * PX_TO_PT, true),
+            (None, None) => (h_pt, false),
         };
 
         // Paint the REMAINING document at this width. After each prefix
@@ -250,7 +315,7 @@ pub fn render_web_flow_variable_rooted(
             if is_last && !forced_last && painted_content_bottom_pt(&full, w, paint_h) > h_pt + 0.5
             {
                 let c = plan_frame_cut(&doc, limit_px, flow_root, &rules);
-                if c.cut_px > 0.0 && (!c.delete_full.is_empty() || c.split.is_some()) {
+                if c.cut_px > 0.0 && !c.is_empty() {
                     c.cut_px * PX_TO_PT
                 } else {
                     cut_pt
@@ -352,11 +417,15 @@ fn node_contains(doc: &BaseDocument, node: usize, target: usize) -> bool {
         .unwrap_or(false)
 }
 
+fn flow_root_id(doc: &BaseDocument, flow_root: Option<&str>) -> Option<usize> {
+    let sel = flow_root.unwrap_or("body");
+    doc.query_selector(sel).ok().flatten()
+}
+
 fn flow_blocks(doc: &BaseDocument, flow_root: Option<&str>) -> Vec<usize> {
     // The flow's content root — a CSS `flow-into` selector (Regions syntax) or
     // the whole `<body>` by default.
-    let sel = flow_root.unwrap_or("body");
-    let Some(root_id) = doc.query_selector(sel).ok().flatten() else {
+    let Some(root_id) = flow_root_id(doc, flow_root) else {
         return Vec::new();
     };
     let Some(root) = doc.get_node(root_id) else {
@@ -388,6 +457,15 @@ struct FrameCut {
     /// The cut is a FORCED break (`break-before/after: page|column|…`), not
     /// the frame's height running out.
     forced: bool,
+    /// Something comes after the cut.
+    left: bool,
+}
+
+impl FrameCut {
+    /// Whether the frame takes nothing.
+    fn is_empty(&self) -> bool {
+        self.delete_full.is_empty() && self.split.is_none()
+    }
 }
 
 /// Plan a frame's cut over the flow's top-level blocks (see
@@ -444,11 +522,12 @@ fn plan_blocks_cut(
     let mut cut_px = 0.0f32;
     let mut prev: Option<usize> = None;
     let mut has_content = frame_has_content;
-    let stop = |cut_px: f32, delete_full: Vec<usize>, forced: bool| FrameCut {
+    let stop = |cut_px: f32, delete_full: Vec<usize>, forced: bool, left: bool| FrameCut {
         cut_px,
         delete_full,
         split: None,
         forced,
+        left,
     };
     let mut straddler: Option<usize> = None;
     for &id in blocks {
@@ -459,7 +538,7 @@ fn plan_blocks_cut(
         if has_content
             && (prev.is_some_and(|p| forced_after(doc, rules, p)) || forced_before(doc, rules, id))
         {
-            return stop(cut_px, delete_full, true);
+            return stop(cut_px, delete_full, true, true);
         }
         let top_px = node.absolute_position(0.0, 0.0).y;
         let bottom_px = top_px + node.final_layout.size.height;
@@ -475,6 +554,7 @@ fn plan_blocks_cut(
                             delete_full,
                             split: sub.split,
                             forced: true,
+                            left: true,
                         };
                     }
                 }
@@ -505,6 +585,7 @@ fn plan_blocks_cut(
                 delete_full,
                 split: Some(edits),
                 forced: false,
+                left: true,
             };
         }
         // (2) a TABLE fragments between its BODY rows, repeating any <thead>.
@@ -518,7 +599,7 @@ fn plan_blocks_cut(
             if !consumed.is_empty() {
                 cut_px = cut_px.max(row_cut);
                 delete_full.extend(consumed);
-                return stop(cut_px, delete_full, false);
+                return stop(cut_px, delete_full, false, true);
             }
         }
         // (3) a fragmentable container descends. Only commit the recursion when
@@ -535,6 +616,7 @@ fn plan_blocks_cut(
                     delete_full,
                     split: sub.split,
                     forced: sub.forced,
+                    left: true,
                 };
             }
         }
@@ -556,7 +638,7 @@ fn plan_blocks_cut(
         }
         cut_px = bottoms.iter().copied().fold(0.0f32, f32::max);
     }
-    stop(cut_px, delete_full, false)
+    stop(cut_px, delete_full, false, straddler.is_some())
 }
 
 /// Whether a forced break sits before `id`: its own `break-before`, or —
@@ -1032,7 +1114,16 @@ const BAND_MARGIN_PX: u32 = 64;
 /// was shorter than the paint viewport. (A transparent canvas background is
 /// already dropped at capture; this skips an opaque one.)
 fn painted_content_bottom_pt(dl: &WebDisplayList, width_px: u32, height_px: u32) -> f32 {
-    let skip_canvas = match dl.commands.first() {
+    dl.commands
+        .iter()
+        .skip(usize::from(starts_with_canvas(dl, width_px, height_px)))
+        .filter_map(cmd_y_band)
+        .map(|(_, hi)| hi)
+        .fold(0.0f32, f32::max)
+}
+
+fn starts_with_canvas(dl: &WebDisplayList, width_px: u32, height_px: u32) -> bool {
+    match dl.commands.first() {
         Some(WebDrawCmd::FillRect { rect, .. }) => {
             rect.x.abs() < 0.5
                 && rect.y.abs() < 0.5
@@ -1040,13 +1131,26 @@ fn painted_content_bottom_pt(dl: &WebDisplayList, width_px: u32, height_px: u32)
                 && rect.h + 0.5 >= height_px as f32 * PX_TO_PT
         }
         _ => false,
+    }
+}
+
+/// Whether a frame shows more than its background: a box in the colour of the
+/// canvas under it (the body of a coloured page) is none.
+fn paints_content(dl: &WebDisplayList, (w, h): (u32, u32)) -> bool {
+    let skip = usize::from(starts_with_canvas(dl, w, h));
+    let canvas = match dl.commands.first() {
+        Some(WebDrawCmd::FillRect { paint, .. }) if skip == 1 => Some(paint),
+        _ => None,
     };
-    dl.commands
-        .iter()
-        .skip(usize::from(skip_canvas))
-        .filter_map(cmd_y_band)
-        .map(|(_, hi)| hi)
-        .fold(0.0f32, f32::max)
+    dl.commands.iter().skip(skip).any(|cmd| {
+        let same = match cmd {
+            WebDrawCmd::FillRect { paint, .. } | WebDrawCmd::FillPath { paint, .. } => {
+                Some(paint) == canvas
+            }
+            _ => false,
+        };
+        !same && cmd_y_band(cmd).is_some_and(|(_, hi)| hi > 0.0)
+    })
 }
 
 /// The vertical extent `(min_y, max_y)` of a command's geometry in content

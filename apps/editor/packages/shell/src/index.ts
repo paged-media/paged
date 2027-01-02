@@ -31,6 +31,7 @@ export { categoryLabel, menuLabel } from "./chrome/messages";
 // ── State contexts ─────────────────────────────────────────────
 // One editor's own stores (plan task E1).
 export {
+  createDocumentScope,
   createEditorScope,
   createEmitter,
   createValueStore,

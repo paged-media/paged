@@ -194,6 +194,20 @@ pub fn source_from_bytes(bytes: &[u8]) -> (Source, Vec<&'static str>) {
     source_from_html(&String::from_utf8_lossy(bytes))
 }
 
+/// A source as an `.html` file of its own, which [`source_from_html`] reads
+/// back as the same source, the white space around its HTML aside.
+pub fn html_file(title: &str, html: &str, css: &str) -> String {
+    let style = match css {
+        "" => String::new(),
+        css => format!("<style>\n{css}\n</style>\n"),
+    };
+    format!(
+        "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n{style}\
+         </head>\n<body>\n{html}\n</body>\n</html>\n",
+        paged_fmt::xml::escape_text(title)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,6 +223,19 @@ mod tests {
         assert_eq!(s.css, "p { margin: 0 }\n\nh1{}");
         assert_eq!(s.html, "<h1>T</h1>");
         assert_eq!(removed, ["<script> element", "event-handler attribute"]);
+    }
+
+    #[test]
+    fn a_source_written_as_a_file_is_read_back() {
+        let source = Source {
+            html: "<h1>A &amp; b</h1>\n<p>Two</p>".into(),
+            css: "@page { size: A5 }\n\nh1 { margin: 0 }".into(),
+            ..Source::default()
+        };
+        let file = html_file("A < b", &source.html, &source.css);
+        assert!(file.contains("<title>A &lt; b</title>"), "{file}");
+        assert_eq!(source_from_html(&file), (source, vec![]));
+        assert!(!html_file("", "x", "").contains("<style>"));
     }
 
     #[test]

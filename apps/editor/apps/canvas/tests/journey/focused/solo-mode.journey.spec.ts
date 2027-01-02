@@ -234,11 +234,12 @@ test.describe("journey · solo mode (paged.draw)", () => {
     },
     {
       name: "paged.web",
-      sizePt: [612, 792],
+      // A4: the paper of a source that names none.
+      sizePt: [595.27563, 841.8898],
       ownPanel: "media.paged.web.panel.source",
-      // KEEPS Layout: paged.web's output is a page run.
-      menusPresent: ["Web", "File", "Layout"],
-      menusAbsent: ["Draw", "Spreadsheets"],
+      // Its pages follow the source (web ADR 422): nothing to lay out.
+      menusPresent: ["File", "Edit", "View"],
+      menusAbsent: ["Web", "Layout", "Type", "Object"],
     },
     {
       name: "paged.data",

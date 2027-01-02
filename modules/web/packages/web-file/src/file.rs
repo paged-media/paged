@@ -31,10 +31,10 @@ use paged_canvas::channel::PROTOCOL_VERSION;
 use paged_canvas::{CanvasModel, CanvasOptions};
 use paged_loss::{LossEntry, LossSeverity};
 use paged_wire::{ElementId, Mutation};
-use web_render::break_rules::scan_stylesheet;
-use web_render::fit::{content_bottom_pt, PT_PER_PX};
 use web_render::import_html::source_from_bytes;
+use web_render::sheet::Sheet;
 use web_render::source::{Overflow, Recipient, Source};
+use web_render::template::references_bound;
 
 use crate::draw::Inputs;
 use crate::named::named;
@@ -42,13 +42,9 @@ use crate::objects::hold;
 use crate::source::{kind, part, web_frames, PARTS};
 use crate::Beside;
 
-/// An A4 sheet, which a file without an `@page` size is laid out on, and the
-/// margin of one without an `@page` margin.
-const SHEET_PT: [f32; 2] = [595.276, 841.89];
-const MARGIN_PT: f32 = 36.0;
-
-/// The most pages a file opens as.
-const MAX_PAGES: usize = 1000;
+/// How often the pages are counted for a file that shows how many there are:
+/// the number may change what fits.
+const COUNTS: usize = 3;
 
 /// A document made of a file.
 #[derive(Debug)]
@@ -140,45 +136,25 @@ pub fn place(model: &CanvasModel, frame: &ElementId, bytes: &[u8], beside: Besid
     }
 }
 
-/// The sheet a source is laid out on, and its margin, in points.
-fn sheet(source: &Source) -> ([f32; 2], f32) {
-    let page = scan_stylesheet(&source.css).page;
-    let size = page
-        .size_px
-        .map(|size| size.map(|px| px * PT_PER_PX as f32));
-    // The engine keeps a declared margin inside the frame, whose page box it
-    // is.
-    let margin = if page.declares_margin { 0.0 } else { MARGIN_PT };
-    let [w, h] = size.unwrap_or(SHEET_PT);
-    ([w, h], margin.min(w / 4.0).min(h / 4.0))
-}
-
 /// The HTML file `bytes` as a document of its own: pages of the size its
 /// `@page` rule says, else A4, and as many as the content takes, one web
 /// frame threaded through them. `opts` has the faces it is laid out in.
 pub fn open(bytes: &[u8], beside: Beside, opts: &CanvasOptions) -> Result<Opened, String> {
     let read = read(bytes, beside);
+    let mut model = document(&read, 1, opts)?;
     let mut pages = 1;
-    let model = loop {
-        let model = document(&read, pages, opts)?;
-        let mut frames = web_frames(&model).0;
-        // A clipped frame does not say that more is left.
-        frames
-            .iter_mut()
-            .for_each(|f| f.source.overflow = Overflow::Thread);
-        let drawn = Inputs::of(&model, &frames).draw();
-        if drawn.overset && pages < MAX_PAGES {
-            pages = (pages * 2).min(MAX_PAGES);
-            continue;
-        }
-        let height = f64::from(sheet(&read.source).0[1]);
-        let shows = |f: &crate::DrawnFrame| content_bottom_pt(&f.content.layer, height) > 0.0;
-        let used = drawn.frames.iter().rposition(shows).map_or(1, |i| i + 1);
-        break match used < pages {
-            true => document(&read, used, opts)?,
-            false => model,
-        };
+    let counts = match references_bound(&read.source.html, &read.source.css) {
+        true => COUNTS,
+        false => 1,
     };
+    for _ in 0..counts {
+        let needed = Inputs::of(&model, &web_frames(&model).0).pages_needed();
+        if needed == pages {
+            break;
+        }
+        pages = needed;
+        model = document(&read, pages, opts)?;
+    }
     let paged = model.export_paged(PROTOCOL_VERSION.0);
     Ok(Opened {
         paged: paged.map_err(|e| e.to_string())?,
@@ -187,9 +163,10 @@ pub fn open(bytes: &[u8], beside: Beside, opts: &CanvasOptions) -> Result<Opened
 }
 
 fn document(read: &Read, pages: usize, opts: &CanvasOptions) -> Result<CanvasModel, String> {
-    let ([w, h], margin) = sheet(&read.source);
+    let sheet = Sheet::of(&read.source.css);
+    let ([w, h], [top, left, bottom, right]) = (sheet.size, sheet.frame());
     let setup = PageSetup {
-        margins: Some([margin; 4]),
+        margins: Some([sheet.margin; 4]),
         ..PageSetup::default()
     };
     let opts = CanvasOptions {
@@ -205,7 +182,7 @@ fn document(read: &Read, pages: usize, opts: &CanvasOptions) -> Result<CanvasMod
         .cloned()
         .map(|page_id| Mutation::InsertFrame {
             page_id,
-            bounds: (margin, margin, h - margin, w - margin),
+            bounds: (top, left, bottom, right),
         });
     let batch = Mutation::Batch {
         ops: frames.collect(),
@@ -237,6 +214,9 @@ fn document(read: &Read, pages: usize, opts: &CanvasOptions) -> Result<CanvasMod
 
 #[cfg(test)]
 mod tests {
+    use web_render::fit::content_bottom_pt;
+    use web_render::sheet::SHEET_PT;
+
     use super::*;
     use crate::WebFrame;
 
@@ -284,6 +264,16 @@ mod tests {
         assert_eq!(drawn.frames.len(), pages);
         let shown = |f: &crate::DrawnFrame| content_bottom_pt(&f.content.layer, 1e6) > 0.0;
         assert!(drawn.frames.iter().all(shown));
+    }
+
+    #[test]
+    fn a_file_that_says_how_many_pages_it_has_is_counted_with_the_number() {
+        let html = "<p>A line of {{doc.pages}}</p>".repeat(120);
+        let (model, frame, _) = opened(&html);
+        let pages = model.pages().len();
+        assert!(pages > 2, "{pages}");
+        assert_eq!(frame.source.flow.map(|f| f.len()), Some(pages - 1));
+        assert!(!Inputs::read(&model).draw().overset);
     }
 
     #[test]

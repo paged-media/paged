@@ -52,12 +52,15 @@ export function FallbackCodeEditor({
       value={props.value}
       readOnly={props.readOnly}
       spellCheck={false}
+      placeholder={props.placeholder}
       aria-label={props.ariaLabel}
       onChange={(e) => props.onChange(e.target.value)}
       className="pg-input font-mono"
       style={{
         width: "100%",
-        resize: "vertical",
+        ...(props.fill
+          ? { height: "100%", resize: "none" }
+          : { resize: "vertical" }),
         fontVariantNumeric: "tabular-nums",
       }}
     />

@@ -135,7 +135,7 @@ In `flow.rs` the engine handles one frame at a time: set the viewport to that fr
 resolve, capture, choose a cut, keep the commands above the cut, then remove the consumed
 content from the DOM and repeat for the next frame. The last frame keeps what fits its
 height; anything left sets `overset`. The cut follows the source's `break-*`, `orphans` and
-`widows` rules and `@page` margins, read by `break_rules.rs` because the layout engine does not
+`widows` rules and `@page` margins, read by `page_css.rs` because the layout engine does not
 compute them ([ADR 412](adr/412-a-frame-is-a-page-box.md)). Each frame's display list is lowered on its own and
 the bundle submits one layer per frame. See [ADR 404](adr/404-fragmentation-by-relayout.md)
 and [ADR 020](adr/020-paged-web-native-engine-defer-frame-threading.md); the as-built detail

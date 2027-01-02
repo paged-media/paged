@@ -44,12 +44,17 @@
 // than in the UI.
 
 import { CONTEXT_SHARED_TOOL_IDS } from "@paged-media/shell";
-import type { ApplicationSpec, ModeCockpitSlots } from "@paged-media/shell";
+import type {
+  ApplicationSpec,
+  EditorProfile,
+  ModeCockpitSlots,
+} from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { DOC_APPLICATION, DOC_SUGGESTIONS } from "./doc";
 import { IMAGE_APPLICATION, IMAGE_FEATURES, IMAGE_SUGGESTIONS } from "./image";
 import { SLIDE_APPLICATION, SLIDE_SUGGESTIONS } from "./slide";
+import { WEB_APPLICATION, WEB_FEATURES, WEB_SUGGESTIONS } from "./web";
 
 /** Each solo app's one-line blurb (the workspace chooser's). */
 const M = defineMessages("app.soloProfiles", {
@@ -57,7 +62,7 @@ const M = defineMessages("app.soloProfiles", {
   imageBlurb: "Pixels, layers, adjustments",
   sheetBlurb: "Workbooks, ranges, charts",
   docBlurb: "Text, styles, outline",
-  webBlurb: "HTML source, flow, bake",
+  webBlurb: "HTML source, pages, PDF",
   dataBlurb: "Sources, bindings, generated pages",
   slideBlurb: "Slides, notes, comments",
 });
@@ -121,6 +126,10 @@ export interface SoloProfile {
   /** Feature switches (`EditorProfile.features`): what the editor offers
    *  elsewhere and this application does not. */
   features?: Readonly<Record<string, boolean>>;
+  /** The parts of the window and the canvas it does without, or has its own
+   *  way. */
+  regions?: EditorProfile["regions"];
+  canvas?: EditorProfile["canvas"];
   /** The program it is (editor ADR 1265): whose files it keeps, and its
    *  menus. Absent: the publishing editor's menus and `.paged` files. */
   application?: ApplicationSpec;
@@ -387,56 +396,39 @@ const DOC_PROFILE: SoloProfile = {
 };
 
 /**
- * paged.web — HTML as a page description.
+ * paged.web — HTML documents (editor ADR 1270).
  *
- * THE ONLY TWO PROFILES THAT KEEP PAGES are this one and paged.data, and
- * the reason is the same: their product IS pagination. paged.web's verbs
- * are render, thread a flow across frames, and bake to native — an
- * HTML-to-print tool whose output is a page run. Taking the pages away
- * would remove the thing it does, which is the opposite of what solo is
- * for.
- *
- * So this profile is not "the DTP app minus furniture". It is the DTP
- * app with a DIFFERENT SOURCE: you author in HTML and the pages are the
- * result. `Layout` stays for that reason.
+ * The one of the six whose pages are its result, not its canvas: the HTML
+ * source stands to the left, and the pages it makes follow it. Nothing is
+ * drawn or placed on them, so there is no page object, tool or frame here.
  */
 const WEB_PROFILE: SoloProfile = {
   bundleId: "media.paged.web",
   title: "paged.web",
-  documentSizePt: [612, 792],
-  panelIds: withShared(SHARED_HOST_PANELS_WITH_THEME, [
-    "paged.properties",
+  documentSizePt: [595.276, 841.89],
+  panelIds: [
     "paged.pages",
-    "paged.stories",
-    "paged.layers",
-    "paged.swatches",
-    "paged.color",
-    "paged.character",
-    "paged.paragraph",
-    "paged.effects",
-    "paged.transparency",
-    "paged.appearance",
     "paged.info",
     "paged.problems",
     "paged.actions",
     "paged.keyboard-shortcuts",
-  ]),
-  toolIds: withShared(SHARED_HOST_TOOLS, [
-    "paged.tool.type",
-    "paged.tool.rectangle",
-  ]),
-  menuTopLevels: ["File", "Edit", "View", "Layout", "Object", "Window", "Help"],
+  ],
+  toolIds: [],
+  menuTopLevels: ["File", "Edit", "View", "Window", "Help"],
   slots: {
     left: "media.paged.web.panel.source",
-    tabs: ["paged.properties", "paged.pages", "paged.stories"],
+    tabs: [],
   },
   get blurb() {
     return t(M.webBlurb);
   },
-  paletteSuggestions: [
-    "media.paged.web.command.renderWebFrame",
-    "media.paged.web.command.bakeWebFrame",
-  ],
+  features: WEB_FEATURES,
+  // The pages are looked at: a drag moves them, and nothing on them is taken
+  // hold of.
+  regions: { "tool-rail": null, "context-toolbar": null },
+  canvas: { rulers: false, thumbnails: false, preview: true },
+  application: WEB_APPLICATION,
+  paletteSuggestions: WEB_SUGGESTIONS,
 };
 
 /**

@@ -40,6 +40,7 @@ mod sheet;
 mod sheet_comments;
 mod template;
 mod viewer;
+mod web_frames;
 mod words;
 mod workbooks;
 mod xml;

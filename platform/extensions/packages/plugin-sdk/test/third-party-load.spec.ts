@@ -57,7 +57,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { PagedBundle } from "@paged-media/plugin-api";
 
 import { createFakeEditor } from "../src/gesture-kit";
-import { checkManifestConformance, createHeadlessHost } from "../src/harness";
+import { createHeadlessHost } from "../src/harness";
+import { checkManifestConformance } from "../src/harness-conformance";
 import { loadBundle } from "../src/load";
 import { mapBacking, silentConsole as silent } from "../src/testing";
 import {

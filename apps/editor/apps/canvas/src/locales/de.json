@@ -3114,7 +3114,7 @@
   "app.soloProfiles.imageBlurb": "Pixel, Ebenen, Korrekturen",
   "app.soloProfiles.sheetBlurb": "Arbeitsmappen, Bereiche, Diagramme",
   "app.soloProfiles.slideBlurb": "Folien, Notizen, Kommentare",
-  "app.soloProfiles.webBlurb": "HTML-Quelltext, Fluss, Backen",
+  "app.soloProfiles.webBlurb": "HTML-Quelltext, Seiten, PDF",
   "app.strokeComposition.align": "Ausrichten",
   "app.strokeComposition.arrowheads": "Pfeilspitzen",
   "app.strokeComposition.bar": "Balken",
@@ -6943,5 +6943,6 @@
   "menu.Sketch": "Zeichenfilter",
   "menu.Texture": "Strukturierungsfilter",
   "menu.Image adjustments": "Bildkorrekturen",
-  "menu.Fit picture in window": "Bild in Fenster einpassen"
+  "menu.Fit picture in window": "Bild in Fenster einpassen",
+  "menu.New web document…": "Neues Webdokument …"
 }

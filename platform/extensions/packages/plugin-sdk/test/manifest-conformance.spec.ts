@@ -30,13 +30,13 @@ import { describe, expect, it } from "bun:test";
 import type { PluginManifest } from "@paged-media/plugin-api";
 
 import { defineBundle } from "../src/define-bundle";
+import { createHeadlessHost } from "../src/harness";
 import {
   CONTRIBUTION_CATEGORIES,
   checkManifestConformance,
-  createHeadlessHost,
   diffManifestContributions,
   type RegisteredContributions,
-} from "../src/harness";
+} from "../src/harness-conformance";
 
 import { silentConsole as silent } from "../src/testing";
 const ID = "media.paged.proof";

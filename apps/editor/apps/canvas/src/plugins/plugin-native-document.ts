@@ -36,9 +36,13 @@
 //     importer that opens a document — File ▸ Open PDF…, a dropped .docx,
 //     a plugin's own open — replaces an edited document only after the
 //     user said so. Keeping it rejects with an `AbortError`.
+//   • create — a blank document in the active one's place, after the same
+//     question, with what the module fills it with as its first state: no
+//     step to undo, and nothing to save.
 
 import type { CanvasClient } from "@paged-media/client";
 import { defineMessages, t } from "@paged-media/strings";
+import type { NewDocumentPages } from "@paged-media/plugin-api";
 import type { CreateBundleHostOptions } from "@paged-media/plugin-sdk";
 import {
   allowImportReplace,
@@ -85,6 +89,8 @@ export function createEditorNativeDocumentBackend(
   // document-map gate on `handle.pageCount`, so nothing renders. Optional: the
   // backend still works (worker-only) in isolation / tests when it's absent.
   openBytes?: (bytes: Uint8Array, name: string) => Promise<void>,
+  // File ▸ New's orchestration for `create`, which the door has only with it.
+  makeBlank?: (pages: NewDocumentPages) => Promise<void>,
 ): NativeDocumentBackend {
   async function readPart(path: string): Promise<Uint8Array | null> {
     const client = getClient();
@@ -102,6 +108,23 @@ export function createEditorNativeDocumentBackend(
       // client's fatal notice.
       return null;
     }
+  }
+
+  /** One import is one replacement: asked about once, even when the
+   *  importer opens twice on the way (its own half-built document is
+   *  nothing the user could lose). The name is the file the user chose,
+   *  when the shell runs the import (File ▸ Open…, a drop, Open PDF…). */
+  async function mayReplace(client: CanvasClient): Promise<void> {
+    if (importReplaceAllowed(scope)) return;
+    const name = currentImportName(scope);
+    const proceed = await confirmOpen(scope, client, {
+      action: name ? t(M.opening, { name }) : t(M.openingImported),
+      // The question names what opens next (Direct Layout 13.14), as
+      // File ▸ Open's own does.
+      documentName: name ?? null,
+    });
+    if (!proceed) throw replaceDeclinedError();
+    allowImportReplace(scope);
   }
 
   return {
@@ -131,21 +154,7 @@ export function createEditorNativeDocumentBackend(
       const client = getClient();
       if (!client)
         throw new Error("no engine client to load the document into");
-      // One import is one replacement: asked about once, even when the
-      // importer opens twice on the way (its own half-built document is
-      // nothing the user could lose). The name is the file the user chose,
-      // when the shell runs the import (File ▸ Open…, a drop, Open PDF…).
-      if (!importReplaceAllowed(scope)) {
-        const name = currentImportName(scope);
-        const proceed = await confirmOpen(scope, client, {
-          action: name ? t(M.opening, { name }) : t(M.openingImported),
-          // The question names what opens next (Direct Layout 13.14), as
-          // File ▸ Open's own does.
-          documentName: name ?? null,
-        });
-        if (!proceed) throw replaceDeclinedError();
-        allowImportReplace(scope);
-      }
+      await mayReplace(client);
       // Prefer the full shell orchestration so the opened document activates
       // in the view (setHandle + snapshot + default font). Fall back to the
       // bare worker load when no orchestration is injected — that call
@@ -159,5 +168,20 @@ export function createEditorNativeDocumentBackend(
       }
       await client.loadDocument(bytes);
     },
+
+    ...(makeBlank && {
+      async create(pages, fill) {
+        const before = getClient();
+        if (!before) throw new Error("no engine client to make a document in");
+        await mayReplace(before);
+        await makeBlank(pages);
+        const made = getClient();
+        await fill?.();
+        // Another document on screen by now keeps its history and its edits.
+        if (!made || getClient() !== made) return;
+        await made.startHistory();
+        made.markSaved();
+      },
+    }),
   };
 }
