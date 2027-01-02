@@ -190,6 +190,68 @@ fn what_is_set_on_a_paragraph_is_saved_and_comes_back__feat__plugin_doc_save_bac
     assert_eq!(back[3].first_line_indent, Some(-18.0));
 }
 
+/// A bold 24 pt line, an empty one Enter left after it and one typed there
+/// (engine ADR 1018): saved into a file, and into one that has such a line.
+#[test]
+fn the_lines_enter_starts_keep_their_look__feat__plugin_doc_save_back() {
+    let look = |p: &mut Paragraph| {
+        p.justification = Some(Justification::CenterAlign);
+        p.runs[0].font_style = Some("Bold".into());
+        p.runs[0].point_size = Some(24.0);
+    };
+    let (one_file, losses) = written(&["One", "", "Two"], |_, p| look(p));
+    assert!(losses.is_empty(), "{losses:?}");
+    let (first, _) = written(&["One", "Last"], |w, p| {
+        if w == "One" {
+            look(p);
+        }
+    });
+    let (into_one, losses) = edited(&first, |doc, id| {
+        let paragraphs = &mut story(doc, id).paragraphs;
+        let (empty, two) = (line(&paragraphs[0], ""), line(&paragraphs[0], "Two"));
+        paragraphs.splice(1..1, [empty, two]);
+    });
+    assert!(losses.is_empty(), "{losses:?}");
+    for docx in [one_file, into_one] {
+        let back = paragraphs(&docx);
+        for (at, text) in [(0, "One"), (2, "Two")] {
+            let run = &back[at].runs[0];
+            assert_eq!(run.text, text);
+            assert_eq!(back[at].justification, Some(Justification::CenterAlign));
+            assert_eq!(run.font_style.as_deref(), Some("Bold"), "{text:?}");
+            assert_eq!(run.point_size, Some(24.0), "{text:?}");
+        }
+        // The empty line has the text's look on its paragraph mark.
+        let xml = part(&docx, "word/document.xml");
+        let (one, two) = (xml.find("One").unwrap(), xml.find("Two").unwrap());
+        let run = xml[..one].rfind("<w:r><w:rPr>").unwrap() + "<w:r>".len();
+        let end = run + xml[run..].find("</w:rPr>").unwrap() + "</w:rPr>".len();
+        let empty = format!("{}</w:pPr></w:p>", &xml[run..end]);
+        assert!(xml[one..two].contains(&empty), "{}", &xml[run..two]);
+    }
+}
+
+/// What was set on a paragraph stays on it when another one is put before
+/// the file's first.
+#[test]
+fn a_paragraph_put_first_moves_no_formatting__feat__plugin_doc_save_back() {
+    let (docx, _) = written(&["One", "Two"], |_, _| {});
+    let (docx, losses) = edited(&docx, |doc, id| {
+        let paragraphs = &mut story(doc, id).paragraphs;
+        paragraphs[1].justification = Some(Justification::RightAlign);
+        let first = line(&paragraphs[0], "Zero");
+        paragraphs.insert(0, first);
+    });
+    assert!(losses.is_empty(), "{losses:?}");
+    let back = paragraphs(&docx);
+    let set: Vec<_> = back
+        .iter()
+        .map(|p| (p.runs[0].text.as_str(), p.justification))
+        .collect();
+    let right = Some(Justification::RightAlign);
+    assert_eq!(set, [("Zero", None), ("One", None), ("Two", right)]);
+}
+
 #[test]
 fn lists_made_in_a_document_without_any_are_word_s_own__feat__plugin_doc_save_back() {
     let words = [

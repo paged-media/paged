@@ -235,7 +235,7 @@ pub struct ControlIn {
 impl RunContentIn {
     /// The run's direct formatting as engine style properties (the paths
     /// `docx-lower` writes a synthesized character style with).
-    fn has_overrides(&self) -> bool {
+    pub(crate) fn has_overrides(&self) -> bool {
         !self.overrides().is_empty()
     }
 
@@ -356,8 +356,12 @@ pub(crate) fn overlay_added(
         ..LoweredParagraph::default()
     };
     let filled = read.runs.iter().filter(|r| !r.text.is_empty());
-    let filled: Vec<RunContentIn> = filled.cloned().collect();
-    overlay_runs(&mut edited.styles, &mut out.runs, &filled);
+    let mut runs: Vec<RunContentIn> = filled.cloned().collect();
+    if runs.is_empty() {
+        // Its look is its mark's.
+        runs.extend(read.runs.first().cloned());
+    }
+    overlay_runs(&mut edited.styles, &mut out.runs, &runs);
     out
 }
 

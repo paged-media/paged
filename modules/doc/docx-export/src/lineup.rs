@@ -829,6 +829,10 @@ impl Walk<'_> {
                 i += parts;
                 continue;
             }
+            let anew = match fates[i] {
+                Fate::Is(j) if parts == 1 => Some(j).filter(|j| self.is_anew(block, &units[*j])),
+                _ => None,
+            };
             for k in i..i + parts {
                 for &j in new.get(&k).into_iter().flatten() {
                     if k == i || gone || units[j].table.is_some() {
@@ -837,6 +841,11 @@ impl Walk<'_> {
                         self.add_inside(&units[j], &slots[k]);
                     }
                 }
+                if let Some(j) = anew {
+                    self.add(&units[j], Place::Before(block));
+                    self.slot(&slots[k], Fate::Gone, units, true, false);
+                    continue;
+                }
                 self.slot(&slots[k], fates[k], units, gone, k > i);
             }
             i += parts;
@@ -844,6 +853,26 @@ impl Walk<'_> {
         for &j in new.get(&slots.len()).into_iter().flatten() {
             self.add(&units[j], Place::After(end.saturating_sub(1)));
         }
+    }
+
+    /// Whether `unit`, an empty line with a look of its own, is written anew
+    /// in the place of the Word paragraph it is: one that says nothing
+    /// (`<w:p/>`), which no pass after this gives a look.
+    fn is_anew(&self, block: usize, unit: &Unit) -> bool {
+        let read = &self.content.paragraphs[unit.at];
+        let after_table = block
+            .checked_sub(1)
+            .is_some_and(|b| matches!(self.base.story.blocks[b], LoweredBlock::Table(_)));
+        let looks = |r: &RunContentIn| r.has_overrides() || r.character_style.is_some();
+        unit.len == 1
+            && unit.table.is_none()
+            && !after_table
+            && read.runs.iter().all(|r| r.text.is_empty())
+            && read.runs.first().is_some_and(looks)
+            && self.word.bindings.para_ord(block).is_some_and(|p| {
+                let body = paragraphs::body(self.word.xml);
+                body.paragraphs.get(p as usize).is_some_and(|p| p.empty)
+            })
     }
 
     /// Take the Word paragraph of the slots `here` apart at its page breaks,
