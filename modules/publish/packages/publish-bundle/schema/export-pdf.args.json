@@ -21,7 +21,7 @@
       "members": ["live", "outlines"],
       "optional": true
     },
-    "pages": { "kind": "text", "maxLength": 32, "optional": true },
+    "pages": { "kind": "text", "maxLength": 1024, "optional": true },
     "outputIntentProfile": { "kind": "text", "optional": true },
     "outputCondition": { "kind": "text", "optional": true },
     "colorPolicy": {

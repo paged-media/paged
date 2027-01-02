@@ -26,17 +26,18 @@ use super::item_ops::{apply_items, read, read_items, refuse, Native};
 use super::*;
 use paged_canvas::element_selection::ElementId;
 use paged_wire::composite_ops::{
-    AnchorEdit, ArrangeArtboards, CreateCellStyleFrom, CreateGuides, CreateParagraphStyleFrom,
-    CutPathAt, EditAnchors, FormatText, GuideFit, InsertBarcode, InsertPolygon, MakeAlternates,
-    MergeCells, MergedText, MoveSwatchesToGroup, RedefineStyle, ReplaceMaster, ResizeArtboard,
-    SetTemplateField, TextExtent, TextWrite,
+    AddArtboard, AnchorEdit, ArrangeArtboards, CreateCellStyleFrom, CreateGuides,
+    CreateParagraphStyleFrom, CutPathAt, EditAnchors, FormatText, GuideFit, InsertBarcode,
+    InsertPolygon, MakeAlternates, MergeCells, MergedText, MoveSwatchesToGroup, NameArtboard,
+    OrderArtboard, RedefineStyle, ReplaceMaster, ResizeArtboard, SetTemplateField, TextExtent,
+    TextWrite,
 };
 use paged_wire::{Address, PageId, TextCellAddr};
 
 /// The functions here, by their name in the `paged` namespace.
 pub(crate) fn functions(
     on_document: fn(Native) -> boa_engine::NativeFunction,
-) -> [(&'static str, boa_engine::NativeFunction, usize); 22] {
+) -> [(&'static str, boa_engine::NativeFunction, usize); 25] {
     [
         ("mergeCells", on_document(merge_cells), 6),
         ("distributeColumns", on_document(distribute_columns), 1),
@@ -61,6 +62,9 @@ pub(crate) fn functions(
         ("editAnchors", on_document(edit_anchors), 3),
         ("arrangeArtboards", on_document(arrange_artboards), 2),
         ("resizeArtboard", on_document(resize_artboard), 2),
+        ("nameArtboard", on_document(name_artboard), 2),
+        ("addArtboard", on_document(add_artboard), 1),
+        ("orderArtboard", on_document(order_artboard), 2),
         ("setTemplateField", on_document(set_template_field), 2),
         ("makeAlternates", on_document(make_alternates), 2),
         ("cutPathAt", on_document(cut_path_at), 3),
@@ -270,6 +274,43 @@ fn resize_artboard(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsRe
     apply_items(&Mutation::ResizeArtboard(ResizeArtboard {
         page: PageId(read(args, 0, "pageId", ctx)?),
         rect: read(args, 1, "rect", ctx)?,
+    }))
+}
+
+/// `paged.nameArtboard(pageId, name | null)`.
+fn name_artboard(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    apply_items(&Mutation::NameArtboard(NameArtboard {
+        page: PageId(read(args, 0, "pageId", ctx)?),
+        name: read(args, 1, "name", ctx)?,
+    }))
+}
+
+/// `paged.addArtboard({ after?, size?, at?, name? }?)`: its page id.
+fn add_artboard(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default, deny_unknown_fields)]
+    struct Options {
+        after: Option<String>,
+        size: Option<[f32; 2]>,
+        at: Option<[f32; 2]>,
+        name: Option<String>,
+    }
+    let options: Option<Options> = read(args, 0, "options", ctx)?;
+    let options = options.unwrap_or_default();
+    structure::apply_making_page(&Mutation::AddArtboard(AddArtboard {
+        after: options.after.map(PageId),
+        size: options.size,
+        at: options.at,
+        name: options.name,
+    }))
+}
+
+/// `paged.orderArtboard(pageId, after | null)`.
+fn order_artboard(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let after: Option<String> = read(args, 1, "after", ctx)?;
+    apply_items(&Mutation::OrderArtboard(OrderArtboard {
+        page: PageId(read(args, 0, "pageId", ctx)?),
+        after: after.map(PageId),
     }))
 }
 

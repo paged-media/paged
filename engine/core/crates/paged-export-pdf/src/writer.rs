@@ -53,6 +53,9 @@ impl RefAllocator {
 
 /// One finished page's bookkeeping.
 pub struct FinishedPage {
+    /// The page's 0-based place in the document, which is not its place in
+    /// a file of some of its pages.
+    pub page_index: usize,
     pub page_ref: Ref,
     pub content_ref: Ref,
     pub media_box: Rect,
@@ -428,9 +431,8 @@ impl DocState {
         // harvested region first (so we can list their refs in each
         // page's `/Annots`), then write the annotation dicts. GoTo
         // targets resolve to the target page object's `page_ref`, which
-        // every page already owns. `page_ref` lookup is by flat index
-        // (kids[i]); an out-of-range index drops the annotation rather
-        // than emit a dangling /GoTo.
+        // every page already owns; a target that is not exported drops the
+        // action rather than emit a dangling /GoTo.
         let mut annots_per_page: Vec<Vec<Ref>> = Vec::with_capacity(self.pages.len());
         for page in &self.pages {
             let mut refs = Vec::with_capacity(page.link_annots.len());
@@ -455,8 +457,8 @@ impl DocState {
                         action.uri(pdf_writer::Str(url.as_bytes()));
                     }
                     LinkAnnotTarget::Page(target_idx) => {
-                        if let Some(target_page) = self.pages.get(*target_idx as usize) {
-                            let target_ref = target_page.page_ref;
+                        if let Some(at) = place_of(&self.pages, *target_idx as usize) {
+                            let target_ref = self.pages[at].page_ref;
                             let mut action = a.action();
                             action.action_type(pdf_writer::types::ActionType::GoTo);
                             action.destination().page(target_ref).fit();
@@ -469,14 +471,12 @@ impl DocState {
         // Engine ADR 1055 — the review comments, as Text annotations, on
         // the pages they stand on (a comment on a page that is not
         // exported is left out).
-        let first_page = input.options.page_range.map_or(0, |(from, _)| from);
         if annotated {
             crate::comments::write_comments(
                 &mut self.pdf,
                 &mut self.refs,
                 &input.options.comments,
                 &self.pages,
-                first_page,
                 &mut annots_per_page,
             );
         }
@@ -596,13 +596,11 @@ impl DocState {
         };
 
         // ADR 171 — the bookmarks, as `/Outlines`.
-        let first_page = input.options.page_range.map_or(0, |(from, _)| from);
         let outlines_ref = write_outlines(
             &mut self.pdf,
             &mut self.refs,
             &input.options.bookmarks,
-            &kids,
-            first_page,
+            &self.pages,
         );
 
         // Catalog.
@@ -1153,6 +1151,11 @@ fn plan_articles(
     (plans, parent_of)
 }
 
+/// Where the document's page `index` is among the exported ones.
+pub(crate) fn place_of(pages: &[FinishedPage], index: usize) -> Option<usize> {
+    pages.binary_search_by_key(&index, |p| p.page_index).ok()
+}
+
 /// Write `bookmarks` as the document outline (ADR 171): every item nested
 /// under the nearest earlier item one level up, its `/Count` its
 /// descendants (all open, as InDesign writes them), its destination its
@@ -1162,8 +1165,7 @@ fn write_outlines(
     pdf: &mut Pdf,
     refs: &mut RefAllocator,
     bookmarks: &[crate::PdfBookmark],
-    kids: &[Ref],
-    first_page: usize,
+    pages: &[FinishedPage],
 ) -> Option<Ref> {
     // The items that land on an exported page, with their parent (an
     // index into `items`), depth-first in document order.
@@ -1175,11 +1177,7 @@ fn write_outlines(
             continue;
         }
         skip_below = None;
-        let page = b
-            .page_index
-            .checked_sub(first_page)
-            .and_then(|i| kids.get(i));
-        if page.is_none() {
+        if place_of(pages, b.page_index).is_none() {
             skip_below = Some(b.depth);
             continue;
         }
@@ -1221,7 +1219,7 @@ fn write_outlines(
         let siblings = children(*parent);
         let at = siblings.iter().position(|&s| s == i).expect("listed");
         let kids_of = children(Some(i));
-        let page = kids[b.page_index - first_page];
+        let page = pages[place_of(pages, b.page_index).expect("exported")].page_ref;
         let mut item = pdf.outline_item(*id);
         item.title(pdf_writer::TextStr(&b.title));
         item.parent(parent.map_or(root, |p| items[p].2));

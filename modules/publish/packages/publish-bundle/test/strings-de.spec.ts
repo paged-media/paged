@@ -28,7 +28,7 @@ import {
 } from "@paged-media/strings";
 
 import "../src/activate";
-import { contributePublishCommands, parsePageRange } from "../src/commands";
+import { contributePublishCommands, parsePages } from "../src/commands";
 import type {
   BundleHost,
   TypedCommandContribution,
@@ -39,7 +39,7 @@ afterEach(() => setActiveStrings(createStrings()));
 describe("publish in German", () => {
   it("refuses a page range in German", () => {
     setActiveStrings(createStrings("de", BUILT_IN_LOCALES.de));
-    expect(() => parsePageRange("3-1")).toThrow(
+    expect(() => parsePages("3-1")).toThrow(
       "invalidValue: Seiten „3-1“ ist kein aufsteigender Bereich ab Seite 1",
     );
   });

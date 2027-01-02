@@ -20,7 +20,7 @@
 //! columns, a guide grid, a guide to another page, swatches into a group,
 //! another master, clipping masks, clear overrides, a live polygon, edits of
 //! several anchors, a cut path, a barcode, styles from a text, a
-//! selection's formatting, the artboard grid, a template field with its tag,
+//! selection's formatting, the artboard grid and names, a template field with its tag,
 //! what a design constraint's fix moves, the edits of a slide deck (engine
 //! ADR 1580), and breaks, page setup, headers and footers, media and an item
 //! in another's place (engine ADR 1581).
@@ -37,9 +37,9 @@ use paged_model::{Bounds, FrameRef, Page, Spread};
 use paged_mutate::operation::{GuideOrientationSpec, PathAnchorSpec};
 use paged_mutate::{ColorGroupSpec, PropertyPath, Value, ZOrderTarget};
 use paged_wire::composite_ops::{
-    AnchorEdit, CreateCellStyleFrom, CreateGuides, EditAnchors, GuideFit, InsertPolygon, LineUp,
-    MergeCells, MergedText, MoveSwatchesToGroup, PlacedPage, PlannedGuide, ReplaceMaster,
-    SetTemplateField,
+    AddArtboard, AnchorEdit, CreateCellStyleFrom, CreateGuides, EditAnchors, GuideFit,
+    InsertPolygon, LineUp, MergeCells, MergedText, MoveSwatchesToGroup, PlacedPage, PlannedGuide,
+    ReplaceMaster, SetTemplateField,
 };
 use paged_wire::item_ops::{ItemChange, TransformItems};
 use paged_wire::{Address, TextCellAddr};
@@ -62,6 +62,23 @@ type Ops = Result<Vec<Mutation>, String>;
 
 /// A width or a position this close to another is the same.
 const SAME: f32 = 1e-3;
+
+/// The page label an artboard's name is kept under, as the envelope
+/// `{"v":1,"data":{"name":…}}`.
+const ARTBOARD_LABEL: &str = "x-paged:paged.artboard";
+
+/// Between an artboard and the one added beside it, pt.
+const ARTBOARD_GAP: f32 = 72.0;
+
+fn label_artboard(page: PageId, name: Option<&str>) -> Mutation {
+    let label = |name| serde_json::json!({ "v": 1, "data": { "name": name } }).to_string();
+    Mutation::SetPageMetadata {
+        page,
+        key: ARTBOARD_LABEL.into(),
+        value: name.map(label).map(|l| paged_fmt::json::ascii(&l)),
+        caller: None,
+    }
+}
 
 /// To a hundredth of a point, as a person would type it.
 fn hundredth(v: f32) -> f32 {
@@ -204,6 +221,9 @@ impl CanvasModel {
             Mutation::EditAnchors(e) => self.edit_anchors(e),
             Mutation::ArrangeArtboards(a) => self.arrange_artboards(a.columns, a.spacing),
             Mutation::ResizeArtboard(r) => self.resize_artboard(&r.page, r.rect),
+            Mutation::NameArtboard(n) => self.name_artboard(&n.page, n.name.as_deref()),
+            Mutation::AddArtboard(a) => self.add_artboard(a),
+            Mutation::OrderArtboard(o) => self.order_artboard(&o.page, o.after.as_ref()),
             Mutation::SetTemplateField(f) => self.set_template_field(f),
             Mutation::MakeAlternates(a) => self.make_alternates(&a.items, &a.field),
             Mutation::CutPathAt(c) => self.cut_path_at(c),
@@ -635,6 +655,120 @@ impl CanvasModel {
                 origin_pt: Some((x, y)),
             });
         }
+        Ok(ops)
+    }
+
+    /// The name is a label of the page (`ARTBOARD_LABEL`), which goes where
+    /// the page goes: a copy, `.paged`, IDML.
+    fn name_artboard(&self, id: &PageId, name: Option<&str>) -> Ops {
+        let (spread, _, _) = self
+            .page_of(id)
+            .ok_or_else(|| format!("nameArtboard: no page {}", id.0))?;
+        let labels = spread.labels.get(&id.0).into_iter().flatten();
+        let current = labels
+            .filter(|(key, _)| key == ARTBOARD_LABEL)
+            .find_map(|(_, json)| serde_json::from_str::<serde_json::Value>(json).ok());
+        let name = name.map(str::trim).filter(|n| !n.is_empty());
+        if current.as_ref().and_then(|c| c["data"]["name"].as_str()) == name {
+            return Ok(Vec::new());
+        }
+        Ok(vec![label_artboard(id.clone(), name)])
+    }
+
+    /// The artboards in `range` of the order that nobody placed, placed where
+    /// they are: a page's default slot follows the order, which is about to
+    /// change.
+    fn hold_artboards(&self, range: std::ops::RangeInclusive<usize>) -> Vec<Mutation> {
+        let places = self.page_ids().zip(self.page_origins_pt()).enumerate();
+        places
+            .filter(|(i, _)| range.contains(i))
+            .filter(|(_, (id, _))| {
+                let page = self.page_of(id);
+                page.is_some_and(|(_, _, p)| p.canvas_origin.is_none())
+            })
+            .map(|(_, (id, origin))| Mutation::PlacePage {
+                page: id.clone(),
+                origin_pt: Some(origin),
+            })
+            .collect()
+    }
+
+    fn add_artboard(&self, add: &AddArtboard) -> Ops {
+        let boards: Vec<(&PageId, [f32; 4])> = self
+            .page_ids()
+            .zip(self.page_origins_pt())
+            .filter_map(|(id, (x, y))| {
+                let (_, _, page) = self.page_of(id)?;
+                Some((id, [x, y, page.bounds.width(), page.bounds.height()]))
+            })
+            .collect();
+        let i = match &add.after {
+            Some(id) => boards.iter().position(|(board, _)| *board == id),
+            None => boards.len().checked_sub(1),
+        };
+        let i = i.ok_or_else(|| match &add.after {
+            Some(id) => format!("addArtboard: no page {}", id.0),
+            None => "addArtboard: no page to follow".into(),
+        })?;
+        let (beside, [bx, by, bw, bh]) = boards[i];
+        let [w, h] = add.size.unwrap_or([bw, bh]);
+        if !(w > 0.0 && h > 0.0) {
+            return Err("addArtboard: a width and a height above 0".into());
+        }
+        let [x, y] = add.at.unwrap_or_else(|| {
+            let mut x = bx + bw + ARTBOARD_GAP;
+            let covers = |x: f32, [ox, oy, ow, oh]: [f32; 4]| {
+                x < ox + ow && ox < x + w && by < oy + oh && oy < by + h
+            };
+            while let Some((_, [ox, _, ow, _])) = boards.iter().find(|(_, b)| covers(x, *b)) {
+                x = ox + ow + ARTBOARD_GAP;
+            }
+            [x, by]
+        });
+        let board = || PageId("$h:artboard".into());
+        let mut ops = self.hold_artboards(i + 1..=boards.len());
+        ops.push(Mutation::InsertPage {
+            after_page_id: Some(beside.clone()),
+            master_id: None,
+        });
+        ops.push(Mutation::BindCreated {
+            handle: "artboard".into(),
+        });
+        if add.size.is_some() {
+            ops.push(Mutation::ResizePage {
+                page_id: board(),
+                bounds: (0.0, 0.0, h, w),
+            });
+        }
+        ops.push(Mutation::PlacePage {
+            page: board(),
+            origin_pt: Some((x, y)),
+        });
+        if let Some(name) = add.name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+            ops.push(label_artboard(board(), Some(name)));
+        }
+        Ok(ops)
+    }
+
+    fn order_artboard(&self, id: &PageId, after: Option<&PageId>) -> Ops {
+        let position = |id: &PageId| {
+            self.page_position(id)
+                .ok_or_else(|| format!("orderArtboard: no page {}", id.0))
+        };
+        let from = position(id)?;
+        let to = match after.map(position).transpose()? {
+            None => 0,
+            Some(a) if a < from => a + 1,
+            Some(a) => a,
+        };
+        if to == from {
+            return Ok(Vec::new());
+        }
+        let mut ops = self.hold_artboards(from.min(to)..=from.max(to));
+        ops.push(Mutation::MovePage {
+            page: id.clone(),
+            after: after.cloned(),
+        });
         Ok(ops)
     }
 

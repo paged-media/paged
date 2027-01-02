@@ -31,7 +31,7 @@ export {
   exportPdf,
   exportIdmlResult,
   openIdml,
-  parsePageRange,
+  parsePages,
   pdfWireOptions,
   EXPORT_IDML_COMMAND,
   EXPORT_PAGED_COMMAND,

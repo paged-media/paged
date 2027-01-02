@@ -52,7 +52,7 @@ import type {
   ValueType,
 } from "@paged-media/plugin-api";
 
-import { pageSpan } from "@paged-media/helpers";
+import { pageSpan, parsePageList } from "@paged-media/helpers";
 import { lossDiagnostics } from "@paged-media/plugin-sdk";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -71,7 +71,7 @@ const M = defineMessages("publish.commands", {
   savePaged: "Save as .paged",
   openIdml: "Open IDML",
   preflight: "Preflight",
-  pagesNotRange: `pages "{pages}" is not "all", "n" or "a-b"`,
+  pagesNotRange: `pages "{pages}" is not "all", "n", "a-b" or a list of them`,
   pagesNotAscending: `pages "{pages}" is not an ascending 1-based range`,
   bleedFour: "bleed is [top, inside, bottom, outside]",
   bleedRange: "bleed values are 0–432 pt",
@@ -108,8 +108,7 @@ export interface PdfWireOptions {
   colorDestination: string | null;
   richBlack: boolean | null;
   iccProfiles: string | null;
-  pageFrom: number | null;
-  pageTo: number | null;
+  pages: number[] | null;
   cropMarks: boolean;
   registrationMarks: boolean;
   colorBars: boolean;
@@ -171,7 +170,8 @@ export interface PdfExportArgs {
   flattenerPreset?: "high" | "medium" | "low";
   /** Text on a flattened page; absent = `live`. */
   flattenText?: "live" | "outlines";
-  /** 1-based page range: `"all"`, `"3"`, `"2-5"`; absent = every page. */
+  /** Pages counted from 1: `"all"`, `"3"`, `"2-5"`, `"1,4-6"`; absent = every
+   *  page. */
   pages?: string;
   /** Output-intent profile name; absent = the working CMYK space. */
   outputIntentProfile?: string;
@@ -241,18 +241,25 @@ function invalid(reason: string): Error {
   return new Error(`invalidValue: ${reason}`);
 }
 
-/** Parse a 1-based page range into the engine's 0-based inclusive one. */
-export function parsePageRange(pages: string): {
-  pageFrom: number | null;
-  pageTo: number | null;
-} {
-  const range = pages.trim().toLowerCase();
-  if (range === "" || range === "all") return { pageFrom: null, pageTo: null };
-  const span = pageSpan(range);
-  if (span === "malformed") throw invalid(t(M.pagesNotRange, { pages }));
-  if (typeof span === "string")
-    throw invalid(t(M.pagesNotAscending, { pages }));
-  return { pageFrom: span.from - 1, pageTo: span.to - 1 };
+/** More pages than a document has: a list of them is not read past it. */
+const MAX_LISTED_PAGE = 100_000;
+
+/** The pages `3`, `2-5` or `1,4-6` names, as the engine's 0-based indices;
+ *  null for all of them. */
+export function parsePages(pages: string): number[] | null {
+  const spec = pages.trim().toLowerCase();
+  if (spec === "" || spec === "all") return null;
+  const spans = spec
+    .split(",")
+    .filter((part) => part.trim() !== "")
+    .map(pageSpan);
+  if (spans.length === 0 || spans.includes("malformed"))
+    throw invalid(t(M.pagesNotRange, { pages }));
+  const list = spans.some((s) => typeof s === "string")
+    ? null
+    : parsePageList(spec, MAX_LISTED_PAGE);
+  if (!list) throw invalid(t(M.pagesNotAscending, { pages }));
+  return list;
 }
 
 /** The checked args as the engine's wire options. Ranges a struct field
@@ -303,7 +310,7 @@ export function pdfWireOptions(args: PdfExportArgs): PdfWireOptions {
     colorDestination: args.colorDestination ?? null,
     richBlack: args.richBlack ? true : null,
     iccProfiles: args.iccProfiles ?? null,
-    ...parsePageRange(args.pages ?? ""),
+    pages: parsePages(args.pages ?? ""),
     cropMarks: args.cropMarks,
     registrationMarks: args.registrationMarks,
     colorBars: args.colorBars,
@@ -422,7 +429,7 @@ async function documentFindings(
   host: BundleHost,
   args: PdfExportArgs,
 ): Promise<ExportDiagnostic[]> {
-  const { pageFrom, pageTo } = pdfWireOptions(args);
+  const { pages } = pdfWireOptions(args);
   const reply = await host.editor.client.send({
     kind: "executeScript",
     payload: { source: "paged.preflight()" },
@@ -443,8 +450,7 @@ async function documentFindings(
   return (report.findings ?? [])
     .filter(
       ({ page }) =>
-        page === undefined ||
-        (page > (pageFrom ?? 0) && page <= (pageTo ?? Infinity) + 1),
+        page === undefined || pages === null || pages.includes(page - 1),
     )
     .map((f) => ({
       severity: severityOf(f.severity),

@@ -481,8 +481,7 @@ impl LocalHost {
                 };
                 let mut pdf: PdfExportOptions = options(args, &["format", "file", "pages"])?;
                 if let Some(pages) = args["pages"].as_str() {
-                    let (from, to) = paged_host::export::parse_page_range(pages)?;
-                    (pdf.page_from, pdf.page_to) = (Some(from), Some(to));
+                    pdf.pages = Some(paged_host::export::parse_pages(pages)?);
                 }
                 if kind != ExportFormat::Pdf && pdf != PdfExportOptions::default() {
                     bail!("the PDF options go with format pdf");

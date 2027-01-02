@@ -75,8 +75,9 @@ pub struct PdfOptions {
     /// The marks' distance from the trim, in points (default 6).
     #[arg(long, value_name = "PT")]
     pub marks_offset: Option<f32>,
-    /// A page or a range by number, e.g. `3` or `1-9` (counted from 1).
-    #[arg(long, value_name = "FROM-TO")]
+    /// Pages by number, e.g. `3`, `1-9` or `1,4-6` (counted from 1), which the
+    /// PDF holds in document order.
+    #[arg(long, value_name = "PAGES")]
     pub pages: Option<String>,
     /// The document title written into the PDF, instead of the document's.
     #[arg(long, value_name = "TEXT")]
@@ -206,7 +207,7 @@ impl PdfOptions {
             .iter()
             .find(|(key, value)| unset.get(*key) != Some(value))
             .map(|(key, _)| match key.as_str() {
-                "pageFrom" | "pageTo" => "--pages".to_string(),
+                "pageFrom" | "pageTo" | "pages" => "--pages".to_string(),
                 "hyperlinks" => "--no-hyperlinks".to_string(),
                 key => {
                     let mut flag = String::from("--");
@@ -223,13 +224,6 @@ impl PdfOptions {
 
     /// The host's PDF options these flags spell.
     pub fn host(&self) -> Result<PdfExportOptions> {
-        let (page_from, page_to) = match &self.pages {
-            Some(spec) => {
-                let (from, to) = paged_host::export::parse_page_range(spec)?;
-                (Some(from), Some(to))
-            }
-            None => (None, None),
-        };
         // A profile of paged's is the host's to apply; a file is read here,
         // where the person's own paths are.
         let file = self.profile.as_deref().filter(|p| p.ends_with(".json"));
@@ -244,8 +238,13 @@ impl PdfOptions {
             color_bars: self.color_bars,
             page_info: self.page_info,
             marks_offset: self.marks_offset,
-            page_from,
-            page_to,
+            page_from: None,
+            page_to: None,
+            pages: self
+                .pages
+                .as_deref()
+                .map(paged_host::export::parse_pages)
+                .transpose()?,
             title: self.title.clone(),
             bookmarks: self.bookmarks,
             heading_outline: self.heading_outline,

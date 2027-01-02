@@ -100,11 +100,9 @@ pub enum Mutation {
         #[serde(default)]
         cell: Option<TextCellAddr>,
     },
-    /// Engine ADR 1517 (rides v93) — put a text copy's formatting
-    /// (`TextExported.formatting`) on the same text, just inserted at
-    /// `offset`: a paste is one batch of both. A paragraph whose end the copy
-    /// holds takes its attributes too. Styles the document does not have are
-    /// left out. Refused when the text at `offset` is not the copied one.
+    /// A text copy's formatting (`TextExported.formatting`) on the same text,
+    /// just inserted at `offset`: a paste is one batch of both. Styles the
+    /// document lacks are left out; refused where the text is another.
     FormatInsertedText {
         story_id: String,
         offset: u32,
@@ -112,10 +110,7 @@ pub enum Mutation {
         #[serde(default)]
         cell: Option<TextCellAddr>,
     },
-    /// W0.5 — apply a named paragraph/character style to a story
-    /// range. `scope` picks the level; `style` is the style ref
-    /// (`ParagraphStyle/<id>` or `CharacterStyle/<id>`). Routes to
-    /// `Operation::ApplyStyle`.
+    /// A paragraph or character style (`style`, its id) on a story range.
     ApplyStyle {
         story_id: String,
         start: u32,
@@ -712,8 +707,7 @@ pub enum Mutation {
         element_id: ElementId,
         tolerance: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        // schemars drops a default that `skip_serializing_if` skips; say it,
-        // so the schema reads this as optional, not as required-or-null.
+        // The default for schemars, as at `InsertField`.
         #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         corner_angle: Option<f32>,
     },
@@ -2255,6 +2249,12 @@ pub enum Mutation {
     ArrangeArtboards(composite_ops::ArrangeArtboards),
     /// An artboard at a place and size on the canvas.
     ResizeArtboard(composite_ops::ResizeArtboard),
+    /// The name of an artboard.
+    NameArtboard(composite_ops::NameArtboard),
+    /// An artboard more.
+    AddArtboard(composite_ops::AddArtboard),
+    /// An artboard's place in their order.
+    OrderArtboard(composite_ops::OrderArtboard),
     /// An item's template policy, its name and tag.
     SetTemplateField(composite_ops::SetTemplateField),
     /// The items as one field's alternates.

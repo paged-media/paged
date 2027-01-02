@@ -65,16 +65,13 @@ pub fn parse_page_list(spec: &str, count: usize) -> Result<Vec<usize>> {
         return Ok((0..count).collect());
     }
     let mut out: Vec<usize> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
         let (from, to) = page_span(part)?;
         if to > count {
             return Err(Error::invalid(format!("pages: page {to} of {count}")));
         }
-        for i in from - 1..to {
-            if !out.contains(&i) {
-                out.push(i);
-            }
-        }
+        out.extend((from - 1..to).filter(|i| seen.insert(*i)));
     }
     if out.is_empty() {
         return Err(Error::invalid("pages: no page named"));

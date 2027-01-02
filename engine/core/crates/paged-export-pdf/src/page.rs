@@ -280,9 +280,9 @@ pub(crate) fn export_page(
             .atoms
             .iter()
             .any(|a| a.is_transparent());
-    let page_ref = state.refs.alloc();
     state.pages.push(FinishedPage {
-        page_ref,
+        page_index,
+        page_ref: state.refs.alloc(),
         content_ref,
         media_box,
         trim_box,
