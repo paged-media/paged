@@ -28,6 +28,7 @@ import type {
   PageLook,
   SheetEngineView,
   ViewMarks,
+  ViewWindow,
 } from "./engine-view";
 import type { GridArea, GridOrigin, GridViewport } from "./grid-viewport";
 import {
@@ -49,6 +50,9 @@ export interface Worksheets extends WorksheetObjects {
     marks: ViewMarks,
     page?: PageLook,
   ): Uint8Array | null;
+  /** [`worksheetView`] of any cells of the sheet: a panel's, which has a
+   *  window of its own. */
+  gridView(window: ViewWindow, marks: ViewMarks): Uint8Array | null;
   /** The file's bytes of the picture a view names `key`; null without it. */
   worksheetPicture(key: string): Uint8Array | null;
   /** The cells the surface shows, for what reads them aloud. */
@@ -142,6 +146,18 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
     else deps.select(left?.model ?? A1, left?.areas ?? []);
   };
 
+  const viewOf = (window: ViewWindow, marks: ViewMarks) => {
+    const sheet = deps.sheet();
+    const draw = deps.engine()?.getGridView;
+    if (!draw || sheet === null) return null;
+    try {
+      return draw(sheet, window, marks);
+    } catch (err) {
+      deps.failed("the worksheet's view", err);
+      return null;
+    }
+  };
+
   const objects = worksheetObjects({
     engine: () => (area ? deps.engine() : null),
     sheet: deps.sheet,
@@ -170,25 +186,14 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
     },
 
     worksheetView(size, marks, page) {
-      const sheet = deps.sheet();
-      const draw = deps.engine()?.getGridView;
-      if (!draw || sheet === null || !grid.window) return null;
+      if (!grid.window) return null;
       drawn = { ...size };
-      try {
-        return draw(
-          sheet,
-          {
-            ...originOf(grid.window),
-            ...size,
-            ...(page && { ...page, page: true }),
-          },
-          { ...marks, object: mark() },
-        );
-      } catch (err) {
-        deps.failed("the worksheet's view", err);
-        return null;
-      }
+      const at = { ...originOf(grid.window), ...size };
+      const window = page ? { ...at, ...page, page: true } : at;
+      return viewOf(window, { ...marks, object: mark() });
     },
+
+    gridView: viewOf,
 
     worksheetPicture: (key) => deps.engine()?.viewPicture?.(key) ?? null,
 

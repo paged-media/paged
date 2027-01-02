@@ -204,22 +204,22 @@ export async function build(ctx: PageContext): Promise<PageReport> {
 
   // ── the calc engine, through the formula bar ─────────────────────
   await doc.runCommand(`${SHEET_CMD}.openGrid`);
-  const svg = page.locator("[data-grid-svg-root]");
-  await expect(svg, "the grid panel rendered").toBeVisible({
+  const cells = page.locator("[data-grid-cells]");
+  await expect(cells, "the grid panel rendered").toBeVisible({
     timeout: 120_000,
   });
 
   // An aggregate, a text-family call, and a dynamic array that SPILLS
   // C3:C6 from one anchor. Each committed value is asserted in the
-  // grid SVG — the engine's own formatted answer, not this spec's.
+  // grid — the engine's own formatted answer, not this spec's.
   await enterCell(page, 0, 2, "=SUM(A1:A2)+5");
-  await expect(svg, "SUM computed").toContainText("10", { timeout: 8_000 });
+  await expect(cells, "SUM computed").toContainText("10", { timeout: 8_000 });
   await enterCell(page, 1, 2, '=UPPER("paged")');
-  await expect(svg, "UPPER computed").toContainText("PAGED", {
+  await expect(cells, "UPPER computed").toContainText("PAGED", {
     timeout: 8_000,
   });
   await enterCell(page, 2, 2, "=SEQUENCE(4,1,10,10)");
-  await expect(svg, "the array spilled to C6").toContainText("40", {
+  await expect(cells, "the array spilled to C6").toContainText("40", {
     timeout: 8_000,
   });
   covers.push(

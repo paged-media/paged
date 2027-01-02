@@ -63,7 +63,7 @@ export function workbookEditor(host: BundleHost): WorkbookEditorContribution {
       let closed = false;
       return {
         editor: WORKBOOK_EDITOR_ID,
-        Surface: makeWorkbookGrid(session, request.ranges ?? []),
+        Surface: makeWorkbookGrid(host, session, request.ranges ?? []),
         changed: () => session.editRevision() !== baseline,
         xlsx: () => session.saveXlsx() ?? request.xlsx,
         onDidChange(listener) {

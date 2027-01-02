@@ -22,14 +22,19 @@
 
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
-import type { ViewArea } from "../engine-view";
+import type { GridScene } from "../../../sheet-host-model/src";
+import type { DocumentLook, ViewArea } from "../engine-view";
 import { useDocStyleLooks } from "./doc-style-looks";
 import {
   DOCUMENT_DEFAULT_SIZE_PT,
   useDocumentTextDefault,
   useSwatchColors,
 } from "./document-faces";
-import type { CellsProps, SurfaceLink } from "./surface-link";
+import type {
+  CellsProps,
+  FrameSurfaceSession,
+  SurfaceLink,
+} from "./surface-link";
 import { useViewCanvas, type CanvasSize } from "./view-canvas";
 import { marksOf } from "./view-cells";
 
@@ -63,6 +68,19 @@ export function frameCanvas(
   };
 }
 
+/** What the cells of `scene` take from the document they lie in. */
+export function useDocumentLook(
+  session: FrameSurfaceSession,
+  scene: GridScene,
+): DocumentLook {
+  const styles = useDocStyleLooks(session, scene);
+  const swatches = useSwatchColors(session, scene);
+  return {
+    styles: Object.fromEntries(styles),
+    swatches: Object.fromEntries(swatches),
+  };
+}
+
 /** The cells of `scene` inside a box of points from its first cell. */
 function within(
   { viewport }: CellsProps["scene"],
@@ -93,8 +111,7 @@ export function FrameCells({
   const { widthPt, heightPt, pxPerPt, presentation, frameBoxPt } = props;
   const boxRef = useRef<HTMLDivElement | null>(null);
   const text = useDocumentTextDefault(session);
-  const styles = useDocStyleLooks(session, scene);
-  const swatches = useSwatchColors(session, scene);
+  const look = useDocumentLook(session, scene);
   const size = frameCanvas(
     widthPt,
     heightPt,
@@ -126,10 +143,7 @@ export function FrameCells({
       // A document whose basic paragraph style sets no size composes at the
       // engine's own.
       sizePt: text?.sizePt ?? DOCUMENT_DEFAULT_SIZE_PT,
-      look: {
-        styles: Object.fromEntries(styles),
-        swatches: Object.fromEntries(swatches),
-      },
+      look,
     });
     if (view) draw({ view, pxPerPt });
   }, [
@@ -147,8 +161,7 @@ export function FrameCells({
     frameBoxPt.widthPt,
     frameBoxPt.heightPt,
     text,
-    styles,
-    swatches,
+    look,
     draw,
     on,
   ]);

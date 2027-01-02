@@ -142,6 +142,7 @@ export function makeChartDataSurface(
             <Sheet
               width={props.widthPt}
               height={Math.max(0, props.heightPt - HEAD_H)}
+              magnified={props.pxPerPt}
             />
           ) : problem ? (
             <p

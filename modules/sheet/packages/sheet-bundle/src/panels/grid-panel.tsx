@@ -16,29 +16,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The grid panel — the INTERIM sheets-mode grid (spec §8.1, S-02). This is
-// the panel-hosted grid, NOT sheets-mode-in-frame (still SDK-blocked: S-01
-// editContext/objectType throw; S-02 the in-frame Vello surface is a gap).
-// The panel paints the engine's already-windowed GridScene as an SVG over
-// the active sheet, scrolls by re-requesting a window, click-selects a
-// cell, and overlays an <input> editor that commits on Enter.
+// The grid in a dock panel: the active sheet's cells from a cell on, drawn by
+// the engine (surface/panel-cells.tsx), with the cell's formula above and a
+// text field over the cell that is typed into. The workbook editor of other
+// bundles (a chart's data) is the same grid with their ranges tinted.
 //
-// A React expert-leaf factory closing over BundleHost + the session, built
-// from host surfaces + React ONLY (no @paged-media/shell). ALL spreadsheet
-// work is the engine's (windowing, formatting, recalc happen in Rust); the
-// panel reads the session's scene snapshot and the PURE geometry helpers
-// (gridSceneToSvg / hitCell / cellEditorRect) from sheet-host-model and
-// triggers session actions (setGridSelection, editCell). Token-layer
-// styling (--pg-*, --space-*, --font-mono, --radius-*) mirrors the
-// workbook panel so it reads native in both themes.
+// The panel has a window of its own: a sheet entered on the page scrolls by
+// itself. Windowing, formats and results are the engine's; the panel reads the
+// scene for where things are (hitCell / cellEditorRect) and calls the
+// session's operations (setGridSelection, editCell).
 //
 // The cells are the workbook's own: the scene carries the fills and font
 // colours the workbook stores (ADR 510, ADR 518), so the grid surface is
 // paper (`--paper-*`, the same in every theme), as the frame's grid is
-// drawn on the page. A stored dark ink (an Excel workbook's default font
-// is "Text 1", black) on the dark panel could not be read; what has no
-// colour of its own (text, gridlines, the selection, the cell editor)
-// takes the paper's ink, rule and selection.
+// drawn on the page. The cell editor takes the paper's ink and selection.
 
 import {
   useCallback,
@@ -49,7 +40,6 @@ import {
   type ReactElement,
 } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
-import { trustedHtml } from "@paged-media/helpers";
 import {
   About,
   color,
@@ -66,13 +56,11 @@ import type {
   WorkbookRange,
 } from "@paged-media/plugin-api";
 import {
-  DEFAULT_GRID_SVG_OPTIONS,
   applyCompletion,
   arityHint,
   cellEditorRect,
   cellRect,
   completionTokenAt,
-  gridSceneToSvg,
   hitCell,
   hitFillHandle,
   matchFunctions,
@@ -82,6 +70,7 @@ import {
 } from "../../../sheet-host-model/src";
 
 import { FindReplace } from "../surface/find-replace";
+import { PanelCells } from "../surface/panel-cells";
 import { GRID as M } from "../messages";
 import { isReadOnlySource } from "../source-relationship";
 import {
@@ -176,8 +165,7 @@ const VIEWPORT_H_PT = 320;
 /** The surface's left + right border, inside the measured content box. */
 const SURFACE_BORDER_PX = 2;
 
-/** The pixel size the SVG renders at (1 pt = 1 px in the interim panel; the
- *  in-frame surface honours the document zoom). */
+/** CSS pixels for each point of the cells. */
 const PX_PER_PT = 1;
 
 /** What the grid shows when another bundle's workbook is edited in it
@@ -188,10 +176,10 @@ interface EmbeddedGrid {
 
 /** The grid panel: the workbook's grid in a dock panel. */
 export function makeGridPanel(
-  _host: BundleHost,
+  host: BundleHost,
   session: WorkbookSession,
 ): () => ReactElement {
-  const View = makeGridView(session, null);
+  const View = makeGridView(host, session, null);
   // A declaration, so the React Compiler sees the component (editor ADR 229).
   function GridPanel(): ReactElement {
     return <View />;
@@ -204,10 +192,11 @@ export function makeGridPanel(
  *  and the consumer's ranges tinted. Find, the empty state's "New
  *  workbook" and the panel's notes are left out. */
 export function makeWorkbookGrid(
+  host: BundleHost,
   session: WorkbookSession,
   ranges: readonly WorkbookRange[] = [],
 ): (props: WorkbookEditorProps) => ReactElement {
-  return makeGridView(session, { ranges });
+  return makeGridView(host, session, { ranges });
 }
 
 /** The chrome of the embedded grid above and below the cells (px): the
@@ -223,6 +212,7 @@ const ROLE_TINT: Record<NonNullable<WorkbookRange["role"]>, string> = {
 };
 
 function makeGridView(
+  host: BundleHost,
   session: WorkbookSession,
   embedded: EmbeddedGrid | null,
 ): (props: Partial<WorkbookEditorProps>) => ReactElement {
@@ -451,10 +441,10 @@ function makeGridView(
     const selectDrag = useRef(false);
     const lastDragCell = useRef("");
     const pressed = useRef(false);
-    const toPt = (e: React.MouseEvent<SVGSVGElement>): [number, number] =>
-      svgPoint(e);
+    const toPt = (e: React.MouseEvent<HTMLElement>): [number, number] =>
+      pointIn(e);
 
-    const onSvgMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    const onCellsDown = (e: React.MouseEvent<HTMLElement>) => {
       if (!scene || e.button !== 0) return;
       pressed.current = true;
       // No scroll: in a short panel it would move the cells under the pointer
@@ -473,7 +463,7 @@ function makeGridView(
       lastDragCell.current = `${hit.row}:${hit.col}`;
     };
 
-    const onSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const onCellsMove = (e: React.MouseEvent<HTMLElement>) => {
       if (!scene || (!fillDrag && !selectDrag.current)) return;
       const [xPt, yPt] = toPt(e);
       const hit = hitCell(scene, xPt, yPt);
@@ -501,7 +491,7 @@ function makeGridView(
     };
 
     // A click with no press before it (keyboard-less harnesses) still selects.
-    const onSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const onCellsClick = (e: React.MouseEvent<HTMLElement>) => {
       if (pressed.current) {
         pressed.current = false;
         return;
@@ -570,9 +560,9 @@ function makeGridView(
       }
     };
 
-    const onSvgDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const onCellsDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
       if (!scene || st.activeSheet === null) return;
-      const [xPt, yPt] = svgPoint(e);
+      const [xPt, yPt] = pointIn(e);
       const hit = hitCell(scene, xPt, yPt);
       if (!hit) return;
       session.setGridSelection(hit.row, hit.col, 1, 1);
@@ -644,9 +634,6 @@ function makeGridView(
       );
     }
 
-    const svg = svgOf(
-      fillDrag?.target ? { ...scene, fillPreview: fillDrag.target } : scene,
-    );
     const wPx = (scene.viewport.xOffsets.at(-1) ?? 0) * PX_PER_PT;
     const hPx = (scene.viewport.yOffsets.at(-1) ?? 0) * PX_PER_PT;
 
@@ -893,8 +880,8 @@ function makeGridView(
           </p>
         )}
 
-        {/* The grid surface: the engine-windowed SVG + the cell editor,
-            on paper (the cells keep the workbook's colours). */}
+        {/* The cells and the cell editor, on paper (the cells keep the
+            workbook's colours). */}
         <div
           data-grid-surface
           ref={surfaceRef}
@@ -912,29 +899,37 @@ function makeGridView(
             overflow: "hidden",
           }}
         >
-          <svg
-            data-grid-svg-root
-            width={wPx}
-            height={hPx}
-            viewBox={`0 0 ${scene.viewport.xOffsets.at(-1) ?? 0} ${
-              scene.viewport.yOffsets.at(-1) ?? 0
-            }`}
-            onClick={onSvgClick}
-            onMouseDown={onSvgMouseDown}
-            onMouseMove={onSvgMouseMove}
+          <div
+            data-grid-cells
+            // Where its columns and rows begin and end, pt (tests and films
+            // find a cell by them).
+            data-grid-edges={`${scene.viewport.xOffsets};${scene.viewport.yOffsets}`}
+            onClick={onCellsClick}
+            onMouseDown={onCellsDown}
+            onMouseMove={onCellsMove}
             onMouseUp={endGesture}
             onMouseLeave={endGesture}
-            onDoubleClick={onSvgDoubleClick}
-            style={{ display: "block", cursor: "cell" }}
-            // The pure helper already produced the inner SVG; we re-host its
-            // body so the React handlers attach. dangerouslySetInnerHTML is
-            // the body the engine+helper produced (already XML-escaped).
-            // Trusted Types (editor ADR 240): the engine's own render is
-            // the policy's input, re-hosted as is.
-            dangerouslySetInnerHTML={{
-              __html: trustedHtml("paged-sheet-grid", innerOf, svg),
+            onDoubleClick={onCellsDoubleClick}
+            style={{
+              position: "relative",
+              width: wPx,
+              height: hPx,
+              cursor: "cell",
             }}
-          />
+          >
+            <PanelCells
+              session={session}
+              viewSurface={host.contribute.viewSurface}
+              scene={scene}
+              from={{ firstRow, firstCol }}
+              width={wPx}
+              height={hPx}
+              magnified={props.magnified}
+              label={activeName ?? t(M.kicker)}
+              fill={fillDrag?.target ?? null}
+              editing={editor && { row: editor.row, col: editor.col }}
+            />
+          </div>
           {tints.length > 0 && (
             <svg
               data-grid-ranges
@@ -1015,13 +1010,13 @@ function makeGridView(
   return GridPanel;
 }
 
-/** A pointer position over the grid's SVG in content-space pt. The SVG
- *  renders at PX_PER_PT; when an ancestor scales it (the workbook editor
- *  inside a frame surface, which the host transforms by the zoom), the
- *  rendered width over the CSS width undoes that scale too. */
-function svgPoint(e: React.MouseEvent<SVGSVGElement>): [number, number] {
+/** A pointer position over the cells in content-space pt. When an ancestor
+ *  scales them (the workbook editor inside a frame surface, which the host
+ *  transforms by the zoom), the rendered width over the CSS width undoes that
+ *  scale too. */
+function pointIn(e: React.MouseEvent<HTMLElement>): [number, number] {
   const rect = e.currentTarget.getBoundingClientRect();
-  const css = Number(e.currentTarget.getAttribute?.("width"));
+  const css = e.currentTarget.offsetWidth;
   const scale = rect.width > 0 && css > 0 ? css / rect.width : 1;
   return [
     ((e.clientX - rect.left) * scale) / PX_PER_PT,
@@ -1038,42 +1033,3 @@ const scrollBtn: CSSProperties = {
   padding: "2px 8px",
   cursor: "pointer",
 };
-
-/** The paper's colours for what has no colour of its own; a cell's stored
- *  font colour and fill still win (the scene's styles). */
-const GRID_SVG_OPTIONS = {
-  ...DEFAULT_GRID_SVG_OPTIONS,
-  gridColor: paper.rule,
-  textColor: paper.ink,
-  selectionColor: paper.selection,
-  selectionFill: paper.selectionWash,
-};
-
-/** The SVG string of a scene, built once per scene. The session memoises
- *  the scene until the next change signal, so a re-render that changed
- *  nothing in the grid (a formula-bar keystroke, a completion move)
- *  reuses the string instead of re-serialising every cell. */
-const svgCache = new WeakMap<GridScene, string>();
-function svgOf(scene: GridScene): string {
-  let svg = svgCache.get(scene);
-  if (svg === undefined) {
-    svg = gridSceneToSvg(scene, GRID_SVG_OPTIONS);
-    svgCache.set(scene, svg);
-  }
-  return svg;
-}
-
-/** Strip the outer `<svg …>…</svg>` wrapper produced by `gridSceneToSvg`,
- *  yielding just the body so the panel can re-host it inside a React-owned
- *  `<svg>` that carries the click handlers. Pure string surgery on the
- *  helper's own output (always `<svg …>BODY</svg>`). */
-function innerOf(svg: string): string {
-  const start = svg.indexOf(">");
-  const end = svg.lastIndexOf("</svg>");
-  if (start < 0 || end < 0 || end <= start) return "";
-  // The body takes no pointer events: the outer <svg> is the target of
-  // every press. The body is rebuilt on each selection change, and a
-  // browser counts a double-click only when both presses hit the same
-  // node, so a press on a cell's replaced <rect> never made a dblclick.
-  return `<g pointer-events="none">${svg.slice(start + 1, end)}</g>`;
-}
