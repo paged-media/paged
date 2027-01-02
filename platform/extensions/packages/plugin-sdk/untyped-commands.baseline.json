@@ -1,6 +1,43 @@
 {
   "adr": "323",
   "note": "Shrink-only: untyped commands (no typed twin in contributes.objectModel.commands) per plugin. Remove an id once it is typed; never add one. Generated with `paged-plugin untyped <manifest...>` from each plugin's origin/main on 2026-10-06 (draw 6d8722e, image 7dc9363, sheets e5fb96c, data fac47a1, web e83f412, doc 02076ec). Shrunk 2026-10-06 from the om/object-model branches: image 39→0 (be2a506), draw 107→10 (68ca93e), sheet 24→8 (08a4c4a). Shrunk 2026-10-07 from the om/object-model branches: web 7→0 (155ddd7), doc 1→0 (509afca); verified draw 10 (99d403f), image 0 (ceb855a), sheet 8 (f3760bc), data 9 (om/universal-binding 22b08a1).",
+  "byHandNote": "Commands on what a person has selected or looks at, per plugin. They take no arguments and need none: a script names what it means instead, and each entry says with what.",
+  "byHand": {
+    "media.paged.sheet": {
+      "media.paged.sheet.command.calculateNow": "Every write calculates.",
+      "media.paged.sheet.command.deleteObject": "deleteObject, with the object's id",
+      "media.paged.sheet.command.deleteSheet": "Deleting the sheet.",
+      "media.paged.sheet.command.exportPdf": "exportPdf, with its scope",
+      "media.paged.sheet.command.fitColumns": "setColumnWidth",
+      "media.paged.sheet.command.fitRows": "setRowHeight",
+      "media.paged.sheet.command.insertChart": "addChart",
+      "media.paged.sheet.command.insertPageBreak": "setPageSetup",
+      "media.paged.sheet.command.insertPicture": "addPicture",
+      "media.paged.sheet.command.mergeSelection": "mergeCells",
+      "media.paged.sheet.command.moveSheetLeft": "moveSheet",
+      "media.paged.sheet.command.moveSheetRight": "moveSheet",
+      "media.paged.sheet.command.nextObject": "The selection on the screen; name the object.",
+      "media.paged.sheet.command.nextSheet": "Another sheet on the screen; name the sheet.",
+      "media.paged.sheet.command.objectBackward": "orderObject",
+      "media.paged.sheet.command.objectForward": "orderObject",
+      "media.paged.sheet.command.objectToBack": "orderObject",
+      "media.paged.sheet.command.objectToFront": "orderObject",
+      "media.paged.sheet.command.pageSetup": "setPageSetup",
+      "media.paged.sheet.command.previousSheet": "Another sheet on the screen; name the sheet.",
+      "media.paged.sheet.command.printSelection": "setPrintArea",
+      "media.paged.sheet.command.printWholeSheet": "clearPrintArea",
+      "media.paged.sheet.command.removePageBreaks": "setPageSetup",
+      "media.paged.sheet.command.renameSheet": "The sheet's property name.",
+      "media.paged.sheet.command.toggleBold": "The cells' property bold.",
+      "media.paged.sheet.command.toggleFreeze": "The sheet's property freeze.",
+      "media.paged.sheet.command.toggleItalic": "The cells' property italic.",
+      "media.paged.sheet.command.toggleUnderline": "The cells' property underline.",
+      "media.paged.sheet.command.unmergeSelection": "unmergeCells",
+      "media.paged.sheet.command.zoom100": "The size on the screen; a file holds none of it.",
+      "media.paged.sheet.command.zoomIn": "The size on the screen; a file holds none of it.",
+      "media.paged.sheet.command.zoomOut": "The size on the screen; a file holds none of it."
+    }
+  },
   "plugins": {
     "media.paged.data": [
       "media.paged.data.command.applyDataSet",

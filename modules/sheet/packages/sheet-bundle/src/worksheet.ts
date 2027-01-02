@@ -22,7 +22,7 @@
 // asks for what it shows as a view scene the host's engine draws.
 
 import { rectOf, type KeyLike, type SelectionModel } from "./grid-nav";
-import type { ResolvedRange, SheetEngine } from "./engine";
+import type { ResolvedRange, SheetEngine, SheetInfo } from "./engine";
 import type {
   GridAt,
   PageLook,
@@ -36,6 +36,7 @@ import {
   type WorksheetObjectDeps,
   type WorksheetObjects,
 } from "./worksheet-objects";
+import type { SessionResult } from "./session-state";
 import type { Renumbering } from "./sheet-tabs";
 import type { GridScene, GridSelection } from "../../sheet-host-model/src";
 
@@ -67,8 +68,7 @@ export interface WorksheetDeps {
   engine():
     (SheetEngineView & Pick<SheetEngine, "resolveRange" | "addChart">) | null;
   sheet(): number | null;
-  /** The sheet is a chart: it has no cells to put a window over. */
-  chart(): boolean;
+  sheets(): readonly Pick<SheetInfo, "id" | "kind">[];
   /** Counts the workbooks: what was remembered is the last one's. */
   epoch(): number;
   selection(): {
@@ -79,9 +79,10 @@ export interface WorksheetDeps {
   cells(window: GridOrigin & GridArea): GridScene | null;
   /** Select on a sheet, which is then on show, and bring it into view. */
   go(sheet: number, model: SelectionModel): void;
-  /** Make a change of the workbook that is one undo step, and say when it is
-   *  refused. */
-  change: WorksheetObjectDeps["change"];
+  /** Make a change of the workbook that is one undo step. */
+  change(make: Parameters<WorksheetObjectDeps["change"]>[0]): SessionResult;
+  /** Say that one was refused. */
+  refused(message: string): void;
   /** Another object of the sheet is selected. */
   marked(): void;
   failed(what: string, err: unknown): void;
@@ -166,7 +167,11 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
     window: () =>
       grid.window && drawn && { ...originOf(grid.window), ...drawn },
     selection: () => deps.selection()?.model ?? null,
-    change: deps.change,
+    change(make) {
+      const r = deps.change(make);
+      if (!r.ok) deps.refused(r.message);
+      return r.ok;
+    },
     changed: deps.marked,
     draw: () => void grid.draw(),
   });
@@ -247,7 +252,9 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
         places = new Map();
         over = null;
       }
-      if (!deps.engine() || sheet === null || deps.chart()) {
+      // A chart sheet has no cells to put a window over.
+      const info = deps.sheets().find((s) => s.id === sheet);
+      if (!deps.engine() || sheet === null || info?.kind === "chartsheet") {
         over = null;
         if (grid.window) grid.close();
         return;

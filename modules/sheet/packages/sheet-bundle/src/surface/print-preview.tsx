@@ -472,11 +472,9 @@ function ShownPage({
 
   useLayoutEffect(() => {
     if (on === 0 || scale === null || pxPerPt === null) return;
+    const options = { scale, file: file ?? undefined };
     try {
-      const view = session.printedPage(scope, index, {
-        scale,
-        file: file ?? undefined,
-      });
+      const view = session.printedPage(scope, index, options);
       draw({ view, pxPerPt });
     } catch (err) {
       host.log.warn(`page ${index + 1} cannot be shown`, err);

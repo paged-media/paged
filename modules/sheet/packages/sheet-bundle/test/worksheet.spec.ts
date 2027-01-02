@@ -124,7 +124,7 @@ function open() {
     grid,
     engine: () => engine,
     sheet: () => sheet,
-    chart: () => sheet === CHART,
+    sheets: () => [{ id: 0 }, { id: 1 }, { id: CHART, kind: "chartsheet" }],
     epoch: () => epoch,
     selection: () => model && { model, areas: [] },
     select: (next) => {
@@ -137,7 +137,8 @@ function open() {
       target.follow();
     },
     cells: sceneOf,
-    change: () => false,
+    change: () => ({ ok: false, message: "no" }),
+    refused: () => {},
     marked: () => {},
     failed: (what, err) => {
       throw new Error(`${what}: ${String(err)}`);
