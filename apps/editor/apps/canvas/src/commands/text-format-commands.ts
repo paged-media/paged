@@ -38,6 +38,7 @@
 
 import {
   heldTypingStyle,
+  scopeOf,
   type CommandContribution,
   type HeldFormat,
   type KeybindingContribution,
@@ -63,6 +64,7 @@ import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { readTexts, storyRangeIn } from "../document/story-range";
+import { TEXT_TURNS } from "../ui/text-editing/text-turns";
 import { rawClient } from "../ui/typing-coalescer";
 
 const M = defineMessages("app.textFormatCommands", {
@@ -364,11 +366,11 @@ export function buildTextFormatCommands(
     category: "Text",
     handler: async (paged) => {
       clear();
+      const turns = scopeOf(paged).get(TEXT_TURNS);
       const hold = (paged as Partial<PagedEditor> | undefined)?.contentSelection
         ?.setTypingStyle;
-      const refusal = await applyTextVerb(
-        hold ? { ...deps, hold } : deps,
-        e.verb,
+      const refusal = await turns.takeWithText(() =>
+        applyTextVerb(hold ? { ...deps, hold } : deps, e.verb),
       );
       if (refusal) report(refusal);
     },

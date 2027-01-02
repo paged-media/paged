@@ -62,6 +62,8 @@ export interface TextSelectionBackend {
   /** Take the caret out of the text: `host.selection.set` selects as a
    *  click does, and a click leaves the text. */
   clear?(): void;
+  /** Do `task` in turn with what is typed (`host.text.inTurn`). */
+  inTurn?<T>(task: () => Promise<T>): Promise<T>;
   /** The formatting the caret holds for the text typed next, which
    *  `host.text.properties` reads before the document's. */
   held?(): readonly Pick<TextPropertyWrite, "path" | "value">[];

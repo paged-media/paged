@@ -73,13 +73,18 @@ function Integration({
   useEffect(() => {
     toolRef.current = tool;
   });
-  const { contentSelection, setContentSelection, contentSelectionRef } =
-    useContentSelection();
+  const {
+    contentSelection,
+    setContentSelection,
+    contentSelectionRef,
+    setTypingStyle,
+  } = useContentSelection();
   useTextEditing({
     client,
     selection: contentSelection,
     currentSelection: () => contentSelectionRef.current,
     setSelection: setContentSelection,
+    holdTypingStyle: setTypingStyle,
   });
   useEffect(() => {
     onProbe({

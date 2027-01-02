@@ -154,7 +154,6 @@ import type {
   StorageSurface,
   TextCaret,
   TextSurface,
-  TextSelection,
   TextPropertyRead,
   TextPropertyWrite,
   TextFormatResult,
@@ -4007,9 +4006,7 @@ export function createBundleHost(
     // and `setElementProperty` on the selection's story range), with the
     // content offsets the selection carries converted to the character
     // offsets a story range counts (text-selection.ts).
-    selection(): TextSelection | null {
-      return textSelection?.read() ?? null;
-    },
+    selection: () => textSelection?.read() ?? null,
     onDidChangeSelection(listener) {
       if (!textSelection) return store.add(toDisposable(() => {}));
       const off = textSelection.subscribe(() => {
@@ -4021,6 +4018,7 @@ export function createBundleHost(
       });
       return store.add(toDisposable(off));
     },
+    inTurn: (task) => textSelection?.inTurn?.(task) ?? task(),
     async properties(paths) {
       requireDocRead("text.properties");
       const sel = textSelection?.read() ?? null;
@@ -6069,6 +6067,7 @@ export function createBundleHost(
     // property reads and format writes have a selection to work on.
     featureSet.add("text.selection@1");
     featureSet.add("text.format@1");
+    if (options.textSelection.inTurn) featureSet.add("text.inTurn@1");
   }
   if (options?.textCaret) {
     // The caret door always exists (no-reader fallback: always null); this
