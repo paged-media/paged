@@ -91,21 +91,24 @@ export class TextFormat implements Disposable {
   /** Run a verb of the shared ones, in turn with what is typed. */
   async run(verb: TextVerb): Promise<void> {
     const { text, log } = this.host;
-    const task = () =>
+    // Through the turn's own host: what comes too late is not written.
+    const out = await text.inTurn((turn) =>
       runTextVerb(
         {
           read: async (path) =>
             read(
-              (await text.properties([path as PropertyPath]))?.[
+              (await turn.text.properties([path as PropertyPath]))?.[
                 path as PropertyPath
               ],
             ),
-          format: (writes) => text.format(writes as never),
+          format: (writes) => turn.text.format(writes as never),
         },
         verb,
-      );
-    const out = await text.inTurn(task);
-    if (!out.applied && out.error) log.warn(`paged.slide: ${out.error}`);
+      ),
+    );
+    if (out && !out.applied && out.error) {
+      log.warn(`paged.slide: ${out.error}`);
+    }
     this.refresh();
   }
 

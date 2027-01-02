@@ -28,7 +28,8 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use sheet_core::casefold;
+use sheet_core::{casefold, Locale};
+use sheet_format::locale::locale_data;
 
 use super::styles::{chart_roles, chart_style, palette, StyleRefs};
 use super::{
@@ -270,15 +271,30 @@ pub(super) fn carry_out(
     Ok(p.done)
 }
 
-/// A constant: text that reads as a formula is not one.
-fn constant(v: &Value, what: &str) -> Answer<String> {
+/// The input of what is written to a cell's input: a text as it is typed in
+/// the workbook's language, a number as that number.
+fn input(v: &Value, locale: Locale) -> String {
+    match v {
+        Value::Number(_) => text(v).replace('.', locale_data(locale).decimal),
+        _ => text(v),
+    }
+}
+
+/// The input of a constant: text that reads as a formula is not one. A number
+/// is that number in every language, written as JSON or as the text it is
+/// read as (`"1.5"`).
+fn constant(v: &Value, what: &str, locale: Locale) -> Answer<String> {
     let t = text(v);
     if t.starts_with('=') {
         return Err(failed(format!(
             "{what}: \"{t}\" starts with \"=\" — write the formula path"
         )));
     }
-    Ok(t)
+    let number = serde_json::from_str::<serde_json::Number>(&t).is_ok();
+    Ok(match number {
+        true => t.replace('.', locale_data(locale).decimal),
+        false => t,
+    })
 }
 
 /// A formula's input; null empties the cell.
@@ -331,9 +347,10 @@ fn set<'a>(
             if let Some(key) = style_key(path) {
                 return set_style(r, key, path, v);
             }
+            let locale = s.model().calc.locale;
             let input = match path {
-                "value" => constant(v, "value")?,
-                "input" => text(v),
+                "value" => constant(v, "value", locale)?,
+                "input" => input(v, locale),
                 "formula" => formula(v)?,
                 _ => return Err(read_only(kind, path)),
             };
@@ -344,7 +361,7 @@ fn set<'a>(
                 Ok(())
             }))
         }
-        "range" => set_range(resolve(s, id)?, id, path, v),
+        "range" => set_range(resolve(s, id)?, id, path, v, s.model().calc.locale),
         "namedRange" => set_name(s, id, path, v),
         "table" => set_table(s, id, path, v),
         "chart" => set_chart(s, id, path, v, refs),
@@ -409,7 +426,13 @@ fn set_sheet<'a>(sheet: u16, id: &str, path: &str, v: &Value) -> Answer<Step<'a>
     }))
 }
 
-fn set_range<'a>(r: ResolvedRange, id: &str, path: &str, v: &Value) -> Answer<Step<'a>> {
+fn set_range<'a>(
+    r: ResolvedRange,
+    id: &str,
+    path: &str,
+    v: &Value,
+    locale: Locale,
+) -> Answer<Step<'a>> {
     if let Some(key) = style_key(path) {
         return set_style(r, key, path, v);
     }
@@ -427,8 +450,8 @@ fn set_range<'a>(r: ResolvedRange, id: &str, path: &str, v: &Value) -> Answer<St
                 let row = row.ok_or_else(shape)?.iter();
                 inputs.push(
                     row.map(|x| match path {
-                        "values" => constant(x, path),
-                        _ => Ok(text(x)),
+                        "values" => constant(x, path, locale),
+                        _ => Ok(input(x, locale)),
                     })
                     .collect::<Answer<Vec<_>>>()?,
                 );

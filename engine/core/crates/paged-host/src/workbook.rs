@@ -168,6 +168,7 @@ impl Workbook {
                     locale,
                     sheet_name: &path.file_stem().unwrap_or_default().to_string_lossy(),
                     now_serial: now,
+                    ..CsvReadOptions::default()
                 },
             )
             .map(|s| (s, None)),

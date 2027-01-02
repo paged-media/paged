@@ -21,7 +21,9 @@
 //! holds values; what the values do not say of the file is kept here: the
 //! encoding, the separator, the line ends, the quotes, and the text of every
 //! field that a cell would show otherwise (`00123`, `1.50`, a number of 20
-//! digits). A field nobody changed is written with its own text.
+//! digits). A field nobody changed is written with its own text. What was
+//! entered over one is written as its cell shows it, but for a number with
+//! more digits than a cell holds, which keeps the text it was entered with.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -29,13 +31,16 @@ use std::collections::BTreeMap;
 use paged_fmt::delimited::{self, unquoted, Line};
 use paged_fmt::text_file::{self, Encoding, TextFile};
 use serde::{Deserialize, Serialize};
+use sheet_chart::native::{LossEntry, LossSeverity};
 use sheet_core::{Cell, CellValue, Locale, SheetId, SheetModel};
-use sheet_format::{FormatCache, FormatCtx};
+use sheet_format::locale::locale_data;
+use sheet_format::{format_general, FormatCache, FormatCtx};
 use sheet_parser::{edit_is_rows, shift_index, Edit};
 
-use super::csv::{csv_to_xlsx_at, locale_from_tag, type_field_at, Typed};
+use super::csv::{csv_to_xlsx_at, same_text, type_field_at, Typed};
+use super::csv_locale::{self, locale_from_tag, FieldLanguage};
 use super::files::CsvExportOptions;
-use super::{cell_display, csv_locale, SessionError, SheetSession};
+use super::{cell_display, value_input_text, SessionError, SheetSession};
 
 /// How a delimited file is to be read.
 #[derive(Debug, Clone, Copy, Default)]
@@ -45,19 +50,18 @@ pub struct CsvReadOptions<'a> {
     /// The language its numbers and dates are in (`"de-DE"`); `None` for the
     /// one the file shows.
     pub locale: Option<&'a str>,
+    /// The language of who opens it, for what the file does not show.
+    pub reader: Option<&'a str>,
     /// The sheet's name, the file's own without its ending.
     pub sheet_name: &'a str,
     pub now_serial: f64,
 }
 
-/// What a file's own encoding cannot hold of the text to write.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct EncodingLoss {
-    /// `"Windows-1252"`; the file is written in UTF-8.
-    pub encoding: &'static str,
-    /// The characters it does not have, each once.
-    pub characters: String,
-}
+/// Characters the file's own encoding does not have, each an item of the
+/// entry: the file is written in UTF-8.
+pub const LOSS_ENCODING: &str = "csv.encoding";
+/// Characters of the file that could not be read, counted.
+pub const LOSS_UNREADABLE: &str = "csv.unreadable";
 
 /// Texts that moved with their cells, line by line: line `first + order[i]`
 /// went to line `first + i`, in the positions `from..=to` across.
@@ -81,6 +85,48 @@ struct Quotes {
     empty: bool,
 }
 
+/// The text of a field beside its cell.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct FieldText {
+    /// What the file holds there, quotes and all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file: Option<String>,
+    /// What was entered over it: the text of a number longer than its cell
+    /// holds, else nothing, and the field is what the cell shows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    entered: Option<String>,
+}
+
+impl FieldText {
+    fn of_file(field: &str) -> Self {
+        FieldText {
+            file: Some(field.into()),
+            entered: None,
+        }
+    }
+
+    /// The text to write, if the cell does not say it all.
+    fn text(&self) -> Option<Cow<'_, str>> {
+        match (&self.entered, &self.file) {
+            (Some(text), _) => (!text.is_empty()).then_some(Cow::Borrowed(text)),
+            (None, file) => file.as_deref().map(unquoted),
+        }
+    }
+}
+
+/// Whether `text`, which reads as `read`, is a number with digits its cell
+/// does not hold: those after the fifteenth.
+fn is_longer(text: &str, read: &Typed) -> bool {
+    let digits = text.chars().take_while(|c| !matches!(c, 'e' | 'E'));
+    let digits = digits
+        .filter(char::is_ascii_digit)
+        .skip_while(|c| *c == '0');
+    matches!(read.value(), CellValue::Number(_))
+        && !text.contains(':')
+        && digits.skip(15).any(|c| c != '0')
+}
+
 /// What a line of the file has of its own.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -94,9 +140,9 @@ struct Row {
     /// It is in the file with nothing in it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     empty: bool,
-    /// The fields, quotes and all, that the writer would write otherwise.
+    /// The fields that the writer would write otherwise.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    texts: BTreeMap<u32, String>,
+    texts: BTreeMap<u32, FieldText>,
 }
 
 impl Row {
@@ -121,8 +167,10 @@ pub(super) struct CsvSource {
     end: String,
     ended: bool,
     quotes: Quotes,
-    /// The language it was read in, as a tag, and the day it was read.
-    locale: String,
+    /// The language its numbers and its dates were read in, as tags, and the
+    /// day it was read.
+    numbers: String,
+    dates: String,
     now: f64,
     /// How many fields its lines have.
     fields: u32,
@@ -169,7 +217,7 @@ impl Quotes {
     }
 }
 
-/// What the cells of a model show.
+/// What the cells of a model show in the language of a file.
 struct Shown<'a> {
     model: &'a SheetModel,
     sheet: SheetId,
@@ -178,12 +226,12 @@ struct Shown<'a> {
 }
 
 impl<'a> Shown<'a> {
-    fn new(model: &'a SheetModel, sheet: SheetId) -> Self {
+    fn new(model: &'a SheetModel, sheet: SheetId, locale: Locale) -> Self {
         Shown {
             model,
             sheet,
             cache: FormatCache::default(),
-            ctx: FormatCtx::new(model.calc.date_system, model.calc.locale),
+            ctx: FormatCtx::new(model.calc.date_system, locale),
         }
     }
 
@@ -192,7 +240,17 @@ impl<'a> Shown<'a> {
     }
 
     fn text(&mut self, row: u32, col: u32) -> String {
-        cell_display(self.model, self.sheet, row, col, &mut self.cache, &self.ctx)
+        match self.cell(row, col) {
+            // A cell shows eleven characters of a plain number, and a decimal
+            // point in every language: the file gets every digit, and its sign.
+            Some(cell)
+                if matches!(cell.value, CellValue::Number(_))
+                    && self.model.styles.num_fmt_of(cell.style) == "General" =>
+            {
+                format_general(&cell.value).replace('.', locale_data(self.ctx.locale).decimal)
+            }
+            _ => cell_display(self.model, self.sheet, row, col, &mut self.cache, &self.ctx),
+        }
     }
 }
 
@@ -203,10 +261,10 @@ impl CsvSource {
         model: &SheetModel,
         file: &TextFile,
         separator: char,
-        locale: Locale,
+        language: FieldLanguage,
         opts: &CsvReadOptions,
     ) -> Self {
-        let mut shown = Shown::new(model, 0);
+        let mut shown = Shown::new(model, 0, language.numbers);
         let lines = || delimited::lines(&file.text, separator);
 
         const ENDS: [&str; 3] = ["\r\n", "\n", "\r"];
@@ -249,7 +307,8 @@ impl CsvSource {
                 numbers,
                 empty,
             },
-            locale: tag_of(locale).into(),
+            numbers: tag_of(language.numbers).into(),
+            dates: tag_of(language.dates).into(),
             now: opts.now_serial,
             fields: widths
                 .iter()
@@ -265,7 +324,8 @@ impl CsvSource {
                 // Its quote is closed, or a later line would be read into it.
                 let mut closed = String::new();
                 write_field(&unquoted(open), true, &mut closed);
-                row.texts.insert(line.fields.len() as u32 - 1, closed);
+                let last = line.fields.len() as u32 - 1;
+                row.texts.insert(last, FieldText::of_file(&closed));
             }
             if !row.is_like_the_others() {
                 source.rows.insert(r, row);
@@ -294,7 +354,7 @@ impl CsvSource {
             let quoted = needs_quotes(&text, self.separator) || self.quotes.of(cell);
             write_field(&text, quoted, &mut own);
             if own != *field {
-                texts.insert(c, field.to_string());
+                texts.insert(c, FieldText::of_file(field));
             }
         }
         Row {
@@ -305,22 +365,87 @@ impl CsvSource {
         }
     }
 
+    fn language(&self) -> FieldLanguage {
+        FieldLanguage {
+            numbers: locale_from_tag(&self.numbers),
+            dates: locale_from_tag(&self.dates),
+        }
+    }
+
+    fn read(&self, text: &str, model: &SheetModel) -> Typed {
+        type_field_at(text, self.language(), model.calc.date_system, self.now)
+    }
+
     /// The text of a field, when its cell still holds what was read from it:
-    /// the value, with the number format it got.
+    /// the value, with the number format it got. A number longer than its
+    /// cell holds keeps its text in every format.
     fn own<'t>(
         &self,
-        field: &'t str,
+        field: &'t FieldText,
         cell: Option<&Cell>,
         model: &SheetModel,
     ) -> Option<Cow<'t, str>> {
-        let text = unquoted(field);
-        let locale = locale_from_tag(&self.locale);
-        let read = type_field_at(&text, locale, model.calc.date_system, self.now);
+        let text = field.text()?;
+        let read = self.read(&text, model);
         let same = match cell {
             None => read == Typed::Empty,
-            Some(cell) => cell.formula.is_none() && read.is_in(cell, locale, model),
+            Some(cell) => {
+                cell.formula.is_none()
+                    && (read.is_in(cell, self.language(), model)
+                        || is_longer(&text, &read) && cell.value == read.value())
+            }
         };
         same.then_some(text)
+    }
+
+    /// The input of a cell that holds a number longer than it can show.
+    pub(super) fn long_input(
+        &self,
+        (sheet, row, col): (SheetId, u32, u32),
+        model: &SheetModel,
+    ) -> Option<String> {
+        if self.sheet != Some(sheet) {
+            return None;
+        }
+        let cell = model.sheet(sheet)?.cell(row, col);
+        let text = self.own(self.rows.get(&row)?.texts.get(&col)?, cell, model)?;
+        is_longer(&text, &self.read(&text, model)).then(|| text.trim().to_string())
+    }
+
+    /// `input` was entered in a cell. Its field is then what the cell shows,
+    /// unless a cell cannot hold the number; the input the cell was read with
+    /// (undo enters it) gives the field its own text again.
+    pub(super) fn entered(
+        &mut self,
+        (sheet, row, col): (SheetId, u32, u32),
+        input: &str,
+        model: &SheetModel,
+    ) {
+        if self.sheet != Some(sheet) {
+            return;
+        }
+        let field = self.rows.get(&row).and_then(|r| r.texts.get(&col));
+        let file = field.and_then(|field| field.file.clone());
+        let read_with = file.as_deref().map(|field| {
+            let text = unquoted(field);
+            let read = self.read(&text, model);
+            match is_longer(&text, &read) {
+                true => text.trim().to_string(),
+                false => value_input_text(&read.value(), model),
+            }
+        });
+        let long = is_longer(input, &self.read(input, model)).then(|| input.trim().to_string());
+        let entered = match read_with {
+            Some(was) if same_text(input, &was) => None,
+            Some(_) => Some(long.unwrap_or_default()),
+            None => long,
+        };
+        if file.is_some() || entered.is_some() {
+            let row = self.rows.entry(row).or_default();
+            row.texts.insert(col, FieldText { file, entered });
+        } else if let Some(row) = self.rows.get_mut(&row) {
+            row.texts.remove(&col);
+        }
     }
 
     /// Follow rows and columns that were inserted or deleted on its sheet.
@@ -380,7 +505,7 @@ impl CsvSource {
                 .into_iter()
                 .partition(|(c, _)| across.contains(c));
             row.texts = staying;
-            let moving: BTreeMap<u32, String> = moving;
+            let moving: BTreeMap<u32, FieldText> = moving;
             if !moving.is_empty() {
                 carried.push((to, moving));
             }
@@ -393,7 +518,7 @@ impl CsvSource {
     /// The sheet as the text of such a file, its fields parted by
     /// `separator`.
     fn text(&self, model: &SheetModel, sheet: SheetId, separator: char) -> String {
-        let mut shown = Shown::new(model, sheet);
+        let mut shown = Shown::new(model, sheet, self.language().numbers);
         let none = BTreeMap::new();
         let its_own = self.sheet == Some(sheet);
         let rows = if its_own { &self.rows } else { &none };
@@ -430,11 +555,14 @@ impl CsvSource {
                 let field = row.and_then(|row| row.texts.get(&c));
                 let own = field.and_then(|field| Some((field, self.own(field, cell, model)?)));
                 let text = match own {
-                    Some((field, _)) if separator == self.separator => {
-                        out.push_str(field);
-                        continue;
+                    Some((FieldText { entered, file }, text)) => {
+                        let file = file.as_ref().filter(|_| separator == self.separator);
+                        if let (None, Some(field)) = (entered, file) {
+                            out.push_str(field);
+                            continue;
+                        }
+                        text
                     }
-                    Some((_, text)) => text,
                     None => shown.text(r, c).into(),
                 };
                 let quoted = needs_quotes(&text, separator) || self.quotes.of(cell);
@@ -457,7 +585,7 @@ impl CsvSource {
     fn separator_as(&self, ext: &str) -> char {
         match (ext, self.separator) {
             ("tsv", _) => '\t',
-            (_, '\t') if self.named => match locale_from_tag(&self.locale) {
+            (_, '\t') if self.named => match self.language().numbers {
                 Locale::EnUs => ',',
                 _ => ';',
             },
@@ -469,34 +597,37 @@ impl CsvSource {
     /// encoding does not have every character.
     fn bytes(&self, model: &SheetModel, sheet: SheetId, ext: &str) -> Written {
         let text = self.text(model, sheet, self.separator_as(ext));
+        let mut losses = Vec::new();
+        let bytes = text_file::encode(&text, self.encoding, self.mark).unwrap_or_else(|missing| {
+            let name = self.encoding.name();
+            let all = missing.chars().map(String::from).collect::<Vec<_>>();
+            losses.push(LossEntry {
+                count: all.len(),
+                items: all,
+                ..LossEntry::new(
+                    LOSS_ENCODING,
+                    LossSeverity::Approximated,
+                    format!("{name} does not have them: the file is written in UTF-8"),
+                )
+            });
+            // With the mark: who read the file as it was reads it again.
+            [text_file::UTF8_MARK, text.as_bytes()].concat()
+        });
         let unreadable = match self.unreadable {
             0 => 0,
-            _ => text.matches(char::REPLACEMENT_CHARACTER).count() as u32,
+            _ => text.matches(char::REPLACEMENT_CHARACTER).count(),
         };
-        let (bytes, encoding) = match text_file::encode(&text, self.encoding, self.mark) {
-            Ok(bytes) => (bytes, None),
-            // With the mark: who read the file as it was reads it again.
-            Err(characters) => (
-                [text_file::UTF8_MARK, text.as_bytes()].concat(),
-                Some(EncodingLoss {
-                    encoding: self.encoding.name(),
-                    characters,
-                }),
-            ),
-        };
-        Written {
-            bytes,
-            encoding,
-            unreadable,
+        if unreadable > 0 {
+            losses.push(LossEntry::counted(LOSS_UNREADABLE, unreadable));
         }
+        Written { bytes, losses }
     }
 }
 
 /// A delimited file to write, and what it loses.
 struct Written {
     bytes: Vec<u8>,
-    encoding: Option<EncodingLoss>,
-    unreadable: u32,
+    losses: Vec<LossEntry>,
 }
 
 impl SheetSession {
@@ -521,9 +652,9 @@ impl SheetSession {
         let separator = opts
             .separator
             .unwrap_or_else(|| delimited::separator(&file.text));
-        let locale = match opts.locale {
-            Some(tag) => locale_from_tag(tag),
-            None => csv_locale::of_text(&file.text, separator),
+        let language = match opts.locale {
+            Some(tag) => FieldLanguage::of_tag(tag),
+            None => csv_locale::of_text(&file.text, separator, opts.reader),
         };
         let name: String = opts
             .sheet_name
@@ -533,11 +664,11 @@ impl SheetSession {
             .collect();
         let name = name.trim_matches('\'');
         let name = if name.is_empty() { "Sheet1" } else { name };
-        let bytes = csv_to_xlsx_at(&file.text, Some(separator), locale, name, opts.now_serial);
+        let bytes = csv_to_xlsx_at(&file.text, Some(separator), language, name, opts.now_serial);
         let mut s = SheetSession::load_xlsx_at(&bytes, opts.now_serial)?;
         // The typed values are the user's import: the workbook is unsaved.
         s.structure_changed = true;
-        let source = CsvSource::of(s.engine().model(), &file, separator, locale, opts);
+        let source = CsvSource::of(s.engine().model(), &file, separator, language, opts);
         s.csv = Some(Box::new(source));
         Ok(s)
     }
@@ -573,15 +704,28 @@ impl SheetSession {
 
     /// What the file's own encoding costs a save as `ext`: the characters it
     /// has not, and how many could not be read and are written as U+FFFD.
-    pub(super) fn text_losses(&self, ext: &str, sheet: SheetId) -> (Option<EncodingLoss>, u32) {
-        let Some(source) = &self.csv else {
-            return (None, 0);
-        };
-        if source.encoding != Encoding::Windows1252 && source.unreadable == 0 {
-            return (None, 0);
+    pub(super) fn text_losses(&self, ext: &str, sheet: SheetId) -> Vec<LossEntry> {
+        let whole = |s: &CsvSource| s.encoding != Encoding::Windows1252 && s.unreadable == 0;
+        match &self.csv {
+            Some(source) if !whole(source) => {
+                source.bytes(self.engine().model(), sheet, ext).losses
+            }
+            _ => Vec::new(),
         }
-        let written = source.bytes(self.engine().model(), sheet, ext);
-        (written.encoding, written.unreadable)
+    }
+
+    /// Inputs were entered: what that says of the fields of a CSV file.
+    pub(super) fn csv_entered<'i>(
+        &mut self,
+        inputs: impl IntoIterator<Item = ((SheetId, u32, u32), &'i str)>,
+    ) {
+        let Some(mut source) = self.csv.take() else {
+            return;
+        };
+        for (at, input) in inputs {
+            source.entered(at, input, self.engine().model());
+        }
+        self.csv = Some(source);
     }
 
     /// The form of the delimited file the workbook was read from, as JSON

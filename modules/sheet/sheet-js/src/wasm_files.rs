@@ -48,10 +48,10 @@ impl SheetEngine {
         self.session.save_as(ext).map_err(map_err)
     }
 
-    /// `{macros, sheets, formulas, formatting, objects, unreadable}`, and
-    /// `encoding: {encoding, characters}` where a CSV file's own encoding
-    /// does not do: what a file of the format `ext` (`"xlsx"`, `"csv"`, …)
-    /// leaves out of the workbook, of `sheet` where the format holds one.
+    /// `{macros, sheets, formulas, formatting, objects}`, and `text` with the
+    /// loss entries of a CSV file's own encoding where there are any: what a
+    /// file of the format `ext` (`"xlsx"`, `"csv"`, …) leaves out of the
+    /// workbook, of `sheet` where the format holds one.
     pub fn losses_as(&self, ext: &str, sheet: u16) -> Result<JsValue, JsValue> {
         to_js(&self.session.losses_as(ext, sheet).map_err(map_err)?)
     }
@@ -68,17 +68,21 @@ impl SheetEngine {
     /// Read the bytes of a CSV or TSV file as a fresh workbook of one sheet
     /// (replaces the current one). `separator` empty = the one its text
     /// shows; `locale_tag` (`"de-DE"`) is the language of its numbers and
-    /// dates, empty = the one the file shows; `sheet_name` names the sheet.
+    /// dates, empty = the one the file shows, and `reader_tag` the language
+    /// of who opens it, for what the file does not show; `sheet_name` names
+    /// the sheet.
     pub fn load_delimited(
         &mut self,
         bytes: &[u8],
         separator: &str,
         locale_tag: &str,
         sheet_name: &str,
+        reader_tag: &str,
     ) -> Result<(), JsValue> {
         let opts = CsvReadOptions {
             separator: separator.chars().next(),
             locale: (!locale_tag.is_empty()).then_some(locale_tag),
+            reader: (!reader_tag.is_empty()).then_some(reader_tag),
             sheet_name,
             now_serial: self.session.now_serial(),
         };

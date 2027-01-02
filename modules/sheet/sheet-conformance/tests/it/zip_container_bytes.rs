@@ -86,7 +86,7 @@ fn a_new_workbook_saves_to_the_pinned_bytes__feat__sheet_xlsx_roundtrip() {
 #[test]
 fn a_csv_import_saves_to_the_pinned_bytes__feat__sheet_xlsx_roundtrip() {
     let mut s = sheet_file::session::SheetSession::load_csv(
-        "a,b,c\n1,2.5,2026-01-02\nx,=1+1,40%\n",
+        "a,b,c\n1,2.5,1/2/2026\nx,=1+1,40%\n",
         None,
         "en-US",
         "Data",

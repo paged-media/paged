@@ -35,6 +35,10 @@ export interface FormatStep {
    *  format: the prior input is re-typed first, then the prior style is put
    *  back over whatever that re-typing implied). Default: before them. */
   undoAfterCells?: boolean;
+  /** Redo this step BEFORE the cell writes of its batch (a sort's styles and
+   *  texts: an input is read in the format of its cell, and says what becomes
+   *  of the text beside it). Default: after them. */
+  redoBeforeCells?: boolean;
   /** What a step that keeps whole workbooks holds (workbook-steps.ts). */
   readonly bytes?: number;
 }

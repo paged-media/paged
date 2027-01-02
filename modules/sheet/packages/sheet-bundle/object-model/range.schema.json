@@ -26,6 +26,7 @@
       }
     },
     "title": "Inputs",
+    "summary": "Rows of inputs, each as a cell's `input`: text in the workbook's language.",
     "heavy": true
   },
   {

@@ -21,13 +21,13 @@
 //! export, and the display dialect of formulas (R1C1, localized names).
 
 use serde::Serialize;
+use sheet_chart::native::LossEntry;
 use sheet_core::{CellStyle, CellValue};
 use sheet_format::{FormatCache, FormatCtx};
 use sheet_parser::dialect::{self, Dialect, FormulaLang, RefStyle};
 use sheet_xlsx::kind::WorkbookKind;
 use sheet_xlsx::XlsxDocument;
 
-use super::csv_file::EncodingLoss;
 use super::{cell_display, SessionError, SheetSession};
 
 /// The CSV export options.
@@ -82,12 +82,10 @@ pub struct FormatLosses {
     pub formatting: bool,
     /// Charts, pictures, shapes, notes and comments.
     pub objects: bool,
-    /// The characters the encoding of the CSV file it was read from does not
-    /// have: the file becomes UTF-8.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub encoding: Option<EncodingLoss>,
-    /// How many characters of that file could not be read.
-    pub unreadable: u32,
+    /// What becomes of the text of the CSV file it was read from
+    /// (`csv.encoding`, `csv.unreadable`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub text: Vec<LossEntry>,
 }
 
 /// One CSV field, quoted when RFC 4180 needs it.
@@ -171,7 +169,6 @@ impl SheetSession {
             };
             *style == default
         };
-        let (encoding, unreadable) = self.text_losses(ext, sheet);
         Ok(FormatLosses {
             macros: self.has_macros(),
             sheets: (0..model.sheets.len() as u16)
@@ -181,8 +178,7 @@ impl SheetSession {
             formulas: ws.cells.values().filter(|c| c.formula.is_some()).count() as u32,
             formatting: !ws.merges.is_empty() || ws.cells.values().any(|c| !plain(c.style)),
             objects: self.has_objects(sheet),
-            encoding,
-            unreadable,
+            text: self.text_losses(ext, sheet),
         })
     }
 

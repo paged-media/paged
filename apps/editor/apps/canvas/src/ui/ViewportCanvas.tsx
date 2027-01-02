@@ -60,6 +60,7 @@ import {
   ownerOfTool,
   pressHit,
   textPlaceOf,
+  TEXT_TURNS,
   useInteractionCoordinator,
 } from "@paged-media/shell";
 
@@ -1594,10 +1595,8 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       const rect = e.currentTarget.getBoundingClientRect();
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;
-      // W2.11 — multi-click granularity (SEL-05). Track the click
-      // run so the 2nd consecutive click on the same point selects a
-      // word and the 3rd selects the line. Native `detail` is
-      // unreliable for the 3rd click, so we count ourselves.
+      // W2.11 — the 2nd click on a point selects a word, the 3rd the line
+      // (SEL-05); native `detail` is unreliable for the 3rd.
       const clickCount = bumpClickRun(clickRunRef.current, cx, cy, e.timeStamp);
       const isText = (props.activeTool ?? "select") === "text";
       const [docX, docY] = docAt(e);
@@ -1612,8 +1611,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
         // IC3 — the click's answer applies only if no newer press, document
         // or context came first (UXI-T57, UXI-T59).
         const token = interactions.token("hit-test");
-        // A promise chain, not a try: the compiler does not lower
-        // conditionals inside a try (ADR 229).
+        // No try here: the compiler lowers no conditional in one (ADR 229).
         const resolveHit = async () => {
           const hit = await pressHit(
             props.client,
@@ -1663,9 +1661,11 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
           const empty = !on && !hit.element && !hit.storyId;
           props.onHit?.(empty ? null : { pageId, docPoint, hit }, modifiers);
         };
-        void resolveHit().catch((err: unknown) => {
-          console.warn("hitTest failed:", err);
-        });
+        // In a text the click takes its turn among the keys (ADR 1262).
+        (isText
+          ? scope.get(TEXT_TURNS).takeWithText(resolveHit)
+          : resolveHit()
+        ).catch((err: unknown) => console.warn("hitTest failed:", err));
       } else {
         props.onHit?.(null, modifiers);
       }

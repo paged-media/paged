@@ -85,6 +85,13 @@ fn the_separator_is_the_one_that_parts_the_lines_evenly() {
         // have it too.
         ("a;b;c\n1;2\n3;4\n5;6\n7;8\n", ';'),
         ("Weight | kg\n1\n2\n3\n", ','),
+        // Commas that are decimal signs, and the same between words.
+        ("Lamp;1,5\nDesk;2,5\n", ';'),
+        ("1,5;2,5\n3,5;4,5\n", ';'),
+        ("1,5\n2,5\n", ','),
+        ("a;b,c\nd;e,f\n", ','),
+        // A title above the table.
+        ("Report 2026\n\nname;no\na;1\nb;2\n", ';'),
     ] {
         assert_eq!(separator(text), expected, "{text:?}");
     }

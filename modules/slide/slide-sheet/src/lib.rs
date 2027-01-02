@@ -566,7 +566,7 @@ impl ChartBook {
             .collect()
     }
 
-    /// A cell's re-enterable text (sheet-js `cell_input_text`).
+    /// A cell's input text, as paged.sheet's `get_cell_input` gives it.
     fn input(&self, sheet: SheetId, row: u32, col: u32) -> String {
         let model = self.model();
         let Some(cell) = model.sheet(sheet).and_then(|ws| ws.cell(row, col)) else {
@@ -575,24 +575,7 @@ impl ChartBook {
         if let Some(f) = cell.formula.and_then(|id| model.formula(id)) {
             return format!("={}", print(f, sheet, &Names(model)));
         }
-        match &cell.value {
-            CellValue::Empty => String::new(),
-            CellValue::Number(n) => n.to_string(),
-            CellValue::Text(t) => {
-                let ctx = sheet_format::entry::EntryCtx::new(
-                    model.calc.locale,
-                    model.calc.date_system,
-                    0.0,
-                );
-                if sheet_format::entry::needs_quote(t, &ctx) {
-                    format!("'{t}")
-                } else {
-                    t.to_string()
-                }
-            }
-            CellValue::Bool(b) => (if *b { "TRUE" } else { "FALSE" }).to_string(),
-            CellValue::Error(e) => e.as_str().to_string(),
-        }
+        sheet_format::entry::entry_text(&cell.value, &self.engine.entry_ctx())
     }
 
     /// The workbook as an `.xlsx` (sheet-xlsx's writer: the edited sheets

@@ -20,7 +20,7 @@
 
 import type { BundleHost } from "@paged-media/plugin-api";
 
-import type { JournalEntry } from "./document-memory";
+import type { FormatStep, JournalEntry } from "./document-memory";
 import type { SheetEngine } from "./engine";
 
 /** Un/re-apply the `entries` of one step through one batch write when the
@@ -44,11 +44,13 @@ export function carryOut(
   const stopped = () => (wrote ? "part" : "nothing");
   // Format steps run in journal order (reversed for undo), before the
   // cell writes on undo (a merge's anchor must be unmerged before its
-  // cleared cells get their inputs back) and after them on redo. A typed
-  // entry's restyle (`undoAfterCells`) undoes after the writes too.
-  const runSteps = (late = false): boolean => {
+  // cleared cells get their inputs back) and after them on redo, unless the
+  // step says otherwise.
+  const isEarly = (fmt: FormatStep) =>
+    undo ? !fmt.undoAfterCells : !!fmt.redoBeforeCells;
+  const runSteps = (early: boolean): boolean => {
     for (const { fmt } of entries) {
-      if (!fmt || (undo && (fmt.undoAfterCells ?? false) !== late)) continue;
+      if (!fmt || isEarly(fmt) !== early) continue;
       // A step is several writes: one that throws may have made some.
       wrote = true;
       try {
@@ -61,7 +63,7 @@ export function carryOut(
     }
     return true;
   };
-  if (undo && !runSteps()) return stopped();
+  if (!runSteps(true)) return stopped();
   const writes = entries
     .filter((e) => !e.fmt)
     .map(({ sheet, row, col, prev, next }) => ({
@@ -90,5 +92,5 @@ export function carryOut(
       }
     }
   }
-  return runSteps(true) ? "all" : stopped();
+  return runSteps(false) ? "all" : stopped();
 }

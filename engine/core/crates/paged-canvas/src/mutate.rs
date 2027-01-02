@@ -44,7 +44,7 @@
 
 use crate::selection::TextCellAddr;
 pub use crate::text_snapshot::{ParagraphSnapshot, StoryAnchors};
-use following::following;
+use following::{following, typing_run};
 mod following;
 mod put_paragraphs;
 mod text_offsets;
@@ -772,7 +772,7 @@ fn split_paragraph_at(
             // Split at the end of the paragraph — the new paragraph
             // is empty.
             let para = &mut paragraphs[paragraph_idx];
-            let (format, run) = following(para, para.runs.last(), next_style);
+            let (format, run) = following(para, &para.runs, next_style);
             // Engine ADR 1040 — the paragraph's mark ends the new
             // paragraph; the split paragraph ends with a new one.
             let new_para = paged_model::Paragraph {
@@ -789,7 +789,9 @@ fn split_paragraph_at(
         }
     };
     let para = &mut paragraphs[paragraph_idx];
-    let (format, run) = following(para, para.runs.get(run_idx), next_style);
+    let typed = &para.runs[..=run_idx];
+    let (format, run) = following(para, typed, next_style);
+    let left_empty = typing_run(typed);
     // Objects anchored at or after the split point move with their text.
     let before: usize = para.runs[..run_idx].iter().map(|r| r.text.len()).sum();
     let split_char = para.char_offset_of_byte(before + byte_in_run);
@@ -812,6 +814,10 @@ fn split_paragraph_at(
     // If the split-point run is now empty, drop it.
     if para.runs.last().map(|r| r.text.is_empty()).unwrap_or(false) {
         para.runs.pop();
+    }
+    // An empty line keeps the formatting of what is typed in it.
+    if para.runs.is_empty() {
+        para.runs.extend(left_empty);
     }
     if tail_runs.iter().all(|r| r.text.is_empty()) {
         tail_runs = run.into_iter().collect();

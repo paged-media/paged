@@ -94,17 +94,19 @@ export interface PasteOptions {
 }
 
 /** Combine a paste `src` input with the target's `dst` input (paste special
- *  operations). Null: leave the target as it is. */
+ *  operations), both with the workbook's `decimal` sign. Null: leave the
+ *  target as it is. */
 export function combinePaste(
   dst: string,
   src: string,
   op: NonNullable<PasteOptions["operation"]>,
+  decimal = ".",
 ): string | null {
   if (op === "none") return src;
   const num = (t: string) => {
     const v = t.trim();
     if (v === "") return 0;
-    const n = Number(v);
+    const n = Number(v.replace(decimal, "."));
     return Number.isFinite(n) ? n : null;
   };
   const s = num(src);
@@ -126,7 +128,7 @@ export function combinePaste(
             ? null
             : d / s;
   if (r === null) return "#DIV/0!";
-  return String(r);
+  return String(r).replace(".", decimal);
 }
 
 /** The regions (one bounding box per sheet) covering `cells`. */

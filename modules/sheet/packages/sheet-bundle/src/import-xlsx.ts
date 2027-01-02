@@ -27,7 +27,7 @@ import { documentStays } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
-import { FILES } from "./messages";
+import { FILES, SAVING } from "./messages";
 import type { WorkbookSession } from "./session";
 
 /** The OOXML spreadsheet MIME type — used for the picker `accept` and the
@@ -106,7 +106,12 @@ export async function openWorkbook(
   name: string,
 ): Promise<void> {
   if (await importBytes(session, bytes, name)) return;
-  throw new Error(session.state().bootError ?? t(FILES.unreadable));
+  const { bootError, engine } = session.state();
+  if (bootError) throw new Error(bootError);
+  // An engine that has stopped reads no file: the file is not at fault.
+  throw new Error(
+    t(engine?.hasStopped?.() ? SAVING.stopped : FILES.unreadable),
+  );
 }
 
 /** A workbook opened onto the document the editor made for it (nothing

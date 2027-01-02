@@ -970,6 +970,12 @@ pub struct LineLayout {
     /// `byte` for an exact-offset lookup. A list marker's glyphs are
     /// not here: they are not characters of the story.
     pub clusters: Vec<ClusterPos>,
+    /// Engine ADR 1588 — on a blank line, where its first character will
+    /// stand, by the paragraph's alignment and indents. For the caret, a
+    /// selection and the hidden characters: layout (an anchor's place, an
+    /// auto-sized frame's width) reads the cluster, which stays at the
+    /// left indent.
+    pub caret_x_pt: Option<f32>,
     /// The list marker this line opens with, cluster by cluster
     /// (`byte` counts within the marker's own text). Empty on a line
     /// without one.

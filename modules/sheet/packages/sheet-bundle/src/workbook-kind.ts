@@ -26,6 +26,7 @@ import type {
   DocumentFile,
   DocumentFormat,
   DocumentKindContribution,
+  LossEntry,
 } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
@@ -113,9 +114,19 @@ function lossLines(l: FormatLosses): string[] {
     l.formulas > 0 && t(SAVING.formulas, { count: l.formulas }),
     l.formatting && t(SAVING.formatting),
     l.objects && t(SAVING.objects),
-    l.encoding && t(SAVING.encoding, l.encoding),
-    l.unreadable && t(SAVING.unreadable, { count: l.unreadable }),
+    ...(l.text ?? []).map(textLoss),
   ].filter((line): line is string => !!line);
+}
+
+/** How many characters are named before the rest is only hinted at. */
+const NAMED = 12;
+
+function textLoss({ code, count, items = [] }: LossEntry): string {
+  if (code !== "csv.encoding") return t(SAVING.unreadable, { count });
+  const more = items.length > NAMED ? " …" : "";
+  return t(SAVING.encoding, {
+    characters: items.slice(0, NAMED).join(" ") + more,
+  });
 }
 
 /** The kind over `session` and the worksheet's `screen`, which the module

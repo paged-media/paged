@@ -57,8 +57,8 @@ use sheet_format::{FormatCache, FormatCtx};
 use sheet_parser::{parse, print, rewrite_fill};
 
 use super::{
-    cell_display, cell_input_text, parse_range, CellChange, CellEdit, CellInput, ModelParseCtx,
-    ModelSheetNames, SessionError, SheetSession, SortResult, StyleSwap, T0_LOWER_CELL_CAP,
+    cell_display, parse_range, CellChange, CellEdit, CellInput, ModelParseCtx, ModelSheetNames,
+    SessionError, SheetSession, SortResult, StyleSwap, T0_LOWER_CELL_CAP,
 };
 
 /// The direction a fill extends its source.
@@ -143,11 +143,10 @@ impl SheetSession {
                 "range exceeds the T0 cell cap ({T0_LOWER_CELL_CAP} cells)"
             )));
         }
-        let model = self.engine().model();
         Ok((r.top..=r.bottom)
             .map(|row| {
                 (r.left..=r.right)
-                    .map(|col| cell_input_text(model, sheet, row, col))
+                    .map(|col| self.get_cell_input(sheet, row, col))
                     .collect()
             })
             .collect())
@@ -278,7 +277,7 @@ impl SheetSession {
                         Src {
                             row,
                             col,
-                            input: cell_input_text(model, sheet, row, col),
+                            input: self.get_cell_input(sheet, row, col),
                             value,
                             formula,
                             date,
@@ -331,9 +330,8 @@ impl SheetSession {
         //    all-or-nothing parse does not refuse a fill in practice — when
         //    it does, nothing is written and the reason surfaces.
         let writes: Vec<CellInput> = {
-            let model = self.engine().model();
             plan.into_iter()
-                .filter(|(row, col, next, _)| cell_input_text(model, sheet, *row, *col) != *next)
+                .filter(|(row, col, next, _)| self.get_cell_input(sheet, *row, *col) != *next)
                 .map(|(row, col, input, _)| CellInput {
                     sheet,
                     row,
@@ -392,7 +390,8 @@ impl SheetSession {
     ) -> Vec<String> {
         let n = targets.len();
         if series {
-            if let Some(out) = series_of(srcs, n, sys) {
+            let locale = self.engine().model().calc.locale;
+            if let Some(out) = series_of(srcs, n, (sys, locale)) {
                 return out;
             }
         }
@@ -433,7 +432,12 @@ pub(crate) fn is_date_format(cache: &mut FormatCache, code: &str, n: f64) -> boo
 
 /// The series continuation of a lane for `n` targets, or `None` when the
 /// lane is not a series (the caller repeats it).
-fn series_of(srcs: &[Src], n: usize, sys: sheet_core::DateSystem) -> Option<Vec<String>> {
+fn series_of(
+    srcs: &[Src],
+    n: usize,
+    (sys, locale): (sheet_core::DateSystem, sheet_core::Locale),
+) -> Option<Vec<String>> {
+    let typed = |v: Vec<f64>| v.into_iter().map(|x| number_input(x, locale)).collect();
     if srcs.is_empty() || srcs.iter().any(|s| s.formula) {
         return None;
     }
@@ -451,14 +455,14 @@ fn series_of(srcs: &[Src], n: usize, sys: sheet_core::DateSystem) -> Option<Vec<
             if !dates {
                 return None; // one number copies (Excel's fill handle)
             }
-            return Some((1..=n).map(|k| number_input(v[0] + k as f64)).collect());
+            return Some(typed((1..=n).map(|k| v[0] + k as f64).collect()));
         }
         if dates {
             if let Some(out) = month_series(&v, n, sys) {
-                return Some(out);
+                return Some(typed(out));
             }
         }
-        return Some(linear_series(&v, n));
+        return Some(typed(linear_series(&v, n)));
     }
     // Text: a name list, else text + trailing integer.
     let texts: Option<Vec<&str>> = srcs
@@ -473,7 +477,7 @@ fn series_of(srcs: &[Src], n: usize, sys: sheet_core::DateSystem) -> Option<Vec<
 }
 
 /// Least-squares linear trend over indices 0..len, continued for `n` more.
-fn linear_series(v: &[f64], n: usize) -> Vec<String> {
+fn linear_series(v: &[f64], n: usize) -> Vec<f64> {
     let len = v.len() as f64;
     let mx = (len - 1.0) / 2.0;
     let my = v.iter().sum::<f64>() / len;
@@ -485,13 +489,11 @@ fn linear_series(v: &[f64], n: usize) -> Vec<String> {
     }
     let b = if sxx == 0.0 { 0.0 } else { sxy / sxx };
     let a = my - b * mx;
-    (0..n)
-        .map(|k| number_input(a + b * (v.len() + k) as f64))
-        .collect()
+    (0..n).map(|k| a + b * (v.len() + k) as f64).collect()
 }
 
 /// Dates on one day of the month with a constant month step.
-fn month_series(v: &[f64], n: usize, sys: sheet_core::DateSystem) -> Option<Vec<String>> {
+fn month_series(v: &[f64], n: usize, sys: sheet_core::DateSystem) -> Option<Vec<f64>> {
     if v.iter().any(|x| x.fract() != 0.0) {
         return None;
     }
@@ -522,7 +524,7 @@ fn month_series(v: &[f64], n: usize, sys: sheet_core::DateSystem) -> Option<Vec<
             let d = (1..=day)
                 .rev()
                 .find(|&d| ymd_to_serial(y, mo, d, sys).is_some())?;
-            ymd_to_serial(y, mo, d, sys).map(number_input)
+            ymd_to_serial(y, mo, d, sys)
         })
         .collect()
 }
@@ -630,12 +632,12 @@ fn numbered_text_series(texts: &[&str], n: usize) -> Option<Vec<String>> {
 
 /// A number as a cell input, rounded to 15 significant digits (Excel's
 /// stored precision — 0.1 + 0.2 fills as 0.3).
-fn number_input(x: f64) -> String {
+fn number_input(x: f64, locale: sheet_core::Locale) -> String {
     if x == 0.0 || !x.is_finite() {
         return if x == 0.0 { "0".into() } else { x.to_string() };
     }
     let rounded: f64 = format!("{x:.14e}").parse().unwrap_or(x);
-    rounded.to_string()
+    sheet_format::entry::number_text(rounded, locale)
 }
 
 #[cfg(test)]
@@ -644,14 +646,20 @@ mod tests {
 
     #[test]
     fn number_input_rounds_to_15_significant_digits() {
-        assert_eq!(number_input(0.1 + 0.2), "0.3");
-        assert_eq!(number_input(3.0), "3");
-        assert_eq!(number_input(-2.5), "-2.5");
-        assert_eq!(number_input(0.0), "0");
+        let input = |x| number_input(x, sheet_core::Locale::EnUs);
+        assert_eq!(input(0.1 + 0.2), "0.3");
+        assert_eq!(input(3.0), "3");
+        assert_eq!(input(-2.5), "-2.5");
+        assert_eq!(input(0.0), "0");
+        assert_eq!(number_input(2.5, sheet_core::Locale::DeDe), "2,5");
     }
 
     #[test]
     fn linear_series_continues_an_arithmetic_run_and_fits_a_trend() {
+        let linear_series = |v: &[f64], n| -> Vec<String> {
+            let typed = |x| number_input(x, sheet_core::Locale::EnUs);
+            linear_series(v, n).into_iter().map(typed).collect()
+        };
         assert_eq!(linear_series(&[1.0, 2.0], 3), vec!["3", "4", "5"]);
         assert_eq!(linear_series(&[10.0, 7.0], 2), vec!["4", "1"]);
         // Excel's best fit for 1, 2, 4: 5.333…, 6.833…

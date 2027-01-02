@@ -179,6 +179,7 @@ import {
   type TextCaretBackend,
   type TextSelectionBackend,
 } from "./text-selection.js";
+import { runInTurn } from "./text-task";
 import { formatAddress } from "./object-address.js";
 import {
   createCommentsSurface,
@@ -3973,11 +3974,10 @@ export function createBundleHost(
       };
     },
     // C-9 — the caret read door. A read of EDITOR state (the
-    // text-editing caret), injected by the host app like clipboard /
-    // consent; no capability gate (a read door, like measureString /
-    // viewport). No backend → the honest null (probe
-    // supports("text.caret@1") to distinguish "no caret" from
-    // "no reader").
+    // text-editing caret), injected by the host app like clipboard; no
+    // capability gate (a read door, like measureString / viewport). No
+    // backend → the honest null (probe supports("text.caret@1") to
+    // distinguish "no caret" from "no reader").
     caret(): TextCaret | null {
       return options?.textCaret?.read() ?? null;
     },
@@ -4018,7 +4018,7 @@ export function createBundleHost(
       });
       return store.add(toDisposable(off));
     },
-    inTurn: (task) => textSelection?.inTurn?.(task) ?? task(),
+    inTurn: (task) => runInTurn(task, host, textSelection?.inTurn, log.warn),
     async properties(paths) {
       requireDocRead("text.properties");
       const sel = textSelection?.read() ?? null;

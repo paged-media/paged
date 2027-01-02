@@ -206,7 +206,7 @@ export const SAVING = defineMessages("sheet.saving", {
   stopped:
     "The worksheet's engine has stopped. Reload the page: your work comes back from the last recovery copy.",
   encoding:
-    "{encoding}, which has no {characters}: the file is written in UTF-8",
+    "Windows-1252, which has no {characters}: the file is written in UTF-8",
   unreadable:
     "{count, plural, one {# character} other {# characters}} that could not be read",
   takePicture: "Put the picture on the sheet",

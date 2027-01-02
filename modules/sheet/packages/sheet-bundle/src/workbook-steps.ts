@@ -133,7 +133,11 @@ export function carriedStep(
     if (styles) e.setStyleIds?.(sheet, styles.range, styles[which]);
     if (texts) e.moveTexts?.(texts, which === "before");
   };
-  return { undo: (e) => put(e, "before"), redo: (e) => put(e, "after") };
+  return {
+    undo: (e) => put(e, "before"),
+    redo: (e) => put(e, "after"),
+    redoBeforeCells: true,
+  };
 }
 
 /** The format step of a typed entry's restyle: each cell's style id

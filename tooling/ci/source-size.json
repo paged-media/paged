@@ -39,7 +39,7 @@
     "modules/publish/crates/pdf-import/src/reconstruct/text.rs": 2566,
     "modules/sheet/sheet-calc/src/eval.rs": 2510,
     "engine/core/crates/paged-wire/src/lib.rs": 2479,
-    "modules/sheet/sheet-file/src/session.rs": 2452,
+    "modules/sheet/sheet-file/src/session.rs": 2446,
     "engine/core/crates/paged-compose/src/display_list.rs": 2439,
     "modules/web/packages/web-render/src/lower.rs": 2420,
     "engine/core/crates/paged-psd/src/effects.rs": 2417,

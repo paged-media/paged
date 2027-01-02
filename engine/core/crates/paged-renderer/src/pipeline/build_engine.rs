@@ -6820,17 +6820,15 @@ fn emit_paragraph_lines(
         }
         // The blank line is a line: the caret can stand on it, a click
         // on it lands in it, and a selection across it shows it. Its one
-        // cluster is a zero-width stop where its first character will be
-        // set (engine ADR 1588).
+        // cluster is a zero-width stop at the line's left edge.
         if em.segment.opens_paragraph {
             if let Some(&target_page) = em.chain_pages.get(em.frame_idx) {
                 let frame = em.chain[em.frame_idx];
                 let (ox, oy) = pages[target_page].spread_origin;
                 let frame_insets = frame.inset_spacing.unwrap_or([0.0; 4]);
                 let (sx, sy) = frame_spread_top_left(frame.bounds, frame.item_transform);
-                let x_pt = sx - ox
-                    + frame_insets[1]
-                    + em.column_x_shift_pt
+                let column_x = sx - ox + frame_insets[1] + em.column_x_shift_pt;
+                let caret_x = column_x
                     + super::metrics::blank_line_x(
                         &resolved_paragraph,
                         em.region_measure_pt(em.frame_idx),
@@ -6855,9 +6853,10 @@ fn emit_paragraph_lines(
                     byte_range: byte..byte,
                     clusters: vec![ClusterPos {
                         byte,
-                        x_pt,
+                        x_pt: column_x + resolved_paragraph.left_indent.unwrap_or(0.0),
                         advance_pt: 0.0,
                     }],
+                    caret_x_pt: Some(caret_x),
                     turn: super::text_frame::line_turn(frame, (ox, oy)),
                     // A blank line is composed of nothing: no measure was
                     // filled, no ratio taken; it has no marker or field.
@@ -9187,6 +9186,7 @@ fn emit_paragraph_lines(
                 byte_range: seg.byte_base + model_byte(line.byte_range.start as u32)
                     ..seg.byte_base + model_byte(line.byte_range.end as u32),
                 clusters,
+                caret_x_pt: None,
                 marker,
                 composition: super::LineComposition::of(
                     &lopts,

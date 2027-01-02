@@ -463,6 +463,7 @@ export {
   type TextPlace,
 } from "./state/selection-ends";
 export { pressHit } from "./state/text-hit";
+export { TEXT_TURNS } from "./state/text-turns";
 export {
   StoryRangeProvider,
   unconvertedStoryRange,

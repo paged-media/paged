@@ -533,7 +533,11 @@ fn nearest_byte_for_x(line: &LineLayout, goal_x: f32) -> u32 {
 ///   trailing edge of last cluster.
 /// - Otherwise → leading edge of the cluster whose `byte == rel`,
 ///   or the closest cluster's leading edge if no exact match.
+/// - A blank line says itself where its caret stands.
 fn caret_x_in_line(line: &LineLayout, rel: u32) -> f32 {
+    if let Some(x) = line.caret_x_pt {
+        return x;
+    }
     if line.clusters.is_empty() {
         // No glyphs captured — fall back to ascent-relative left
         // edge approximation (callers shouldn't hit this in normal

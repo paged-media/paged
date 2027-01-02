@@ -42,7 +42,7 @@ pub mod session;
 pub mod tables;
 
 pub use blank::{blank, Paper};
-pub use export::{export, is_word, Exported, Format};
+pub use export::{export, is_word, original, Exported, Format};
 pub use files::{FileFormat, OpenReport};
 pub use open::{embedded_faces, open, Opened, Report};
 pub use parts::WordDocument;
