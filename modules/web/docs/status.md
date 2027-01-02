@@ -37,8 +37,9 @@ and the performance reading are in [`design/analysis-2026-10-05.md`](design/anal
   the editor, every PDF, image and SVG shows the web frames, and `paged bake` turns them into page
   items (engine ADR 1545).
 - **Source panel.** HTML and CSS editors, a sandboxed browser preview at the frame's content
-  size (following resizes and undo) refreshed 300 ms after typing stops, an HTML linter, font diagnostics, template variables (`{{name}}` plus four
-  filters), a tag outline, sanitised clipboard paste, an explicit "Save to document", and a
+  size (following resizes and undo) refreshed 300 ms after typing stops, an HTML linter (scripts, event handlers, tags that do not balance; an end tag HTML does
+  without, such as `</td>` or `</li>`, is not missed; in the editor's language), font diagnostics, template
+  variables (`{{name}}` plus four filters), a tag outline, sanitised clipboard paste, an explicit "Save to document", and a
   readout of the last render, flow render or flatten. Unsaved edits are kept per frame while
   the panel is open and come back, still marked unsaved, when the frame is selected again.
   While the frame's edit context is active, the host's Undo/Redo step the frame's draft edits
@@ -116,7 +117,10 @@ and the performance reading are in [`design/analysis-2026-10-05.md`](design/anal
   repeats). `break-before`, `break-after` and `break-inside` (and the CSS 2 `page-break-*`
   aliases), `orphans` and `widows` (initial value 2) are honoured; a frame is a page box, so
   `page` and `column` both force the next frame and `@page` margins inset every frame
-  ([ADR 412](adr/412-a-frame-is-a-page-box.md)). Content left after the last frame is reported as overset. A CSS `flow-into` rule
+  ([ADR 412](adr/412-a-frame-is-a-page-box.md)). Text that stands in no element flows on like any
+  other. A source written before it did keeps the pages it has, where such text stands in one frame,
+  until the source is written again; opening a document changes none
+  ([ADR 421](adr/421-the-pages-a-source-takes.md)). Content left after the last frame is reported as overset. A CSS `flow-into` rule
   selects the subtree that flows; several named flows each go to their own frames.
 - **Flatten.** "Bake web frame to document" creates, in one undoable batch, native swatches,
   gradient swatches, rectangles, paths (with every subpath) and image frames, and a text frame
@@ -141,6 +145,13 @@ and the performance reading are in [`design/analysis-2026-10-05.md`](design/anal
   mask. It reports what it left out. InDesign opens the result with each item, face, stroke, opacity,
   shadow (offset and size), corner radius, path and image where the bake put it (the InDesign
   lane in `packages/web-conformance`).
+
+- **A web document of its own** ([ADR 422](adr/422-a-web-document-is-its-source.md)). In the editor's
+  Web application the HTML and the CSS stand beside their pages, and the caret is in the HTML from the
+  start. Pages are added, taken away and resized with the source, each in the undo step of its edit.
+  New asks for the paper; an `.html` file opens on the paper its `@page` rule names; a Paged project
+  keeps the source. A browser preview, the HTML as a file, the PDF and a flattened copy are actions of
+  their own, and the flattened copy leaves the document unchanged.
 
 ## Limits of what is shipped
 

@@ -3114,7 +3114,7 @@
   "app.soloProfiles.imageBlurb": "Pixel, Ebenen, Korrekturen",
   "app.soloProfiles.sheetBlurb": "Arbeitsmappen, Bereiche, Diagramme",
   "app.soloProfiles.slideBlurb": "Folien, Notizen, Kommentare",
-  "app.soloProfiles.webBlurb": "HTML-Quelltext, Fluss, Backen",
+  "app.soloProfiles.webBlurb": "HTML-Quelltext, Seiten, PDF",
   "app.strokeComposition.align": "Ausrichten",
   "app.strokeComposition.arrowheads": "Pfeilspitzen",
   "app.strokeComposition.bar": "Balken",
@@ -4421,6 +4421,7 @@
   "app.compatibilityReport.explainInfo": "Wissenswert; sichtbar hat sich nichts geändert.",
   "app.compatibilityReport.imported": "Importiert",
   "app.compatibilityReport.importedName": "{name} importiert",
+  "app.compatibilityReport.openedName": "{name} geöffnet",
   "app.compatibilityReport.exported": "Exportiert",
   "app.compatibilityReport.exportedName": "{name} exportiert",
   "app.compatibilityReport.exactly": "nichts wurde weggelassen",
@@ -6580,7 +6581,6 @@
   "app.typeTool.fromStyles": "Aus dem Format",
   "app.typeTool.reset": "Zurücksetzen",
   "app.typeTool.resetTitle": "Neue Textrahmen erhalten wieder das Aussehen ihrer Formate",
-  "app.typeTool.textSelected": "Der ausgewählte Text hat eigene Steuerelemente",
   "app.pageToolBar.pageSize": "Seitengröße",
   "app.pageToolBar.preset": "Vorgabe",
   "app.pageToolBar.presetTitle": "Papierformat von Seite {page}",
@@ -6943,5 +6943,8 @@
   "menu.Sketch": "Zeichenfilter",
   "menu.Texture": "Strukturierungsfilter",
   "menu.Image adjustments": "Bildkorrekturen",
-  "menu.Fit picture in window": "Bild in Fenster einpassen"
+  "menu.Fit picture in window": "Bild in Fenster einpassen",
+  "menu.New web document…": "Neues Webdokument …",
+  "menu.New template…": "Neue Vorlage …",
+  "menu.Print the pages…": "Seiten drucken …"
 }

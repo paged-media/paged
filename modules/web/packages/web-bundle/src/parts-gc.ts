@@ -67,6 +67,10 @@ import {
 const SOURCE_PART = /^sources\/([0-9a-f]{16})\.json$/;
 const LEGACY_PART = /^([^/]+)\/source\.json$/;
 
+/** Does the part at `path` hold a web frame's source? */
+export const isSourcePart = (path: string): boolean =>
+  SOURCE_PART.test(path) || LEGACY_PART.test(path);
+
 interface Reach {
   hashes: Set<string>;
   items: Set<string>;

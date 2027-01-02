@@ -21,6 +21,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
   type PropsWithChildren,
 } from "react";
@@ -36,12 +37,18 @@ import {
 } from "@paged-media/client";
 
 import { useCanvasClient } from "./canvas-client-context";
+import { documentRecordOf } from "./document-context";
 import {
   documentState,
   useDocumentScope,
   useDocumentState,
 } from "./document-state";
-import { documentScoped, isActiveDocumentScope, scoped } from "./editor-scope";
+import {
+  documentScoped,
+  isActiveDocumentScope,
+  scoped,
+  type EditorScope,
+} from "./editor-scope";
 import { sameStream } from "./selection-ends";
 
 interface ContentSelectionContextValue {
@@ -185,6 +192,9 @@ const PAGE_PIN = documentState<PagePin | null>("pagePin", () => null);
  *  1250, rows 14 and 19). */
 const CARET_STATE = documentScoped("caretState", () => ({
   selection: { current: null as ContentSelection | null },
+  // The document the selection was made in: one that takes its place has
+  // other stories, and no caret until one is put there.
+  document: null as string | null,
   // The newest selection's number. A caret or rects answer is applied only
   // while its selection is still the newest, so an answer that arrives
   // after the selection moved or was cleared (Escape) is dropped (SH-106,
@@ -197,6 +207,9 @@ const CARET_STATE = documentScoped("caretState", () => ({
     timer: ReturnType<typeof setTimeout>;
   } | null,
 }));
+
+const openDocId = (scope: EditorScope): string | null =>
+  documentRecordOf(scope).handle()?.docId ?? null;
 
 /** The selection's listeners, per editor: a plugin's reader of the caret
  *  hears the document on screen, whichever it is. */
@@ -249,6 +262,7 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
       // renders. This setter is the only writer of the selection, so the
       // ref always holds the newest one.
       at.selection.current = sel;
+      at.document = sel && openDocId(scope);
       const notify = () => {
         if (at.held) clearTimeout(at.held.timer);
         at.held = null;
@@ -309,6 +323,18 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
       setTypingStyle,
     ],
   );
+
+  // As it happens, not in the next render: a key's command reads the caret
+  // from the ref.
+  useLayoutEffect(() => {
+    const leave = () => {
+      const at = scope.get(CARET_STATE);
+      if (at.selection.current && at.document !== openDocId(scope))
+        setContentSelection(null);
+    };
+    leave();
+    return documentRecordOf(scope).subscribe(leave);
+  }, [scope, setContentSelection]);
 
   // eslint-disable-next-line no-restricted-syntax -- the context value its consumers compare (ADR 229)
   const value = useMemo<ContentSelectionContextValue>(

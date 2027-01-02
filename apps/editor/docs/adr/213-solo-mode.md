@@ -127,7 +127,8 @@ center, Outputs, Preflight and Separations. Pages, masters, stories and styles s
 Solo is still the same app and the same build, but no longer only a filter. A preset may name an
 application ([ADR 1265](1265-a-profile-names-an-application.md)): its own menu table, its own first
 screen, and a document kind ([ADR 1266](1266-a-document-kind-owns-the-files.md)) that answers New,
-Open, Save and Undo. `solo:sheet` is the first whose document is no page. The conclusion above that
+Open, Save and Undo. `solo:sheet` is the first whose document is no page; in a host that stores
+`.paged` files it stays the sheet on a page it was. The conclusion above that
 a one-page document is an artboard holds for drawing; it was never true of a workbook.
 
 File ▸ New now makes a document of the profile's size, which the Evidence above notes it did not.

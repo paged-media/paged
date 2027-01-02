@@ -74,6 +74,7 @@ import {
   type Imported,
   type ImportReport,
 } from "./engine.js";
+import { goToSlide } from "./go-to-slide.js";
 import { lossLines, slideLossDiagnostics } from "./losses.js";
 import { giveDocumentEmbeddedFonts } from "./fonts.js";
 import { contributeMenu } from "./menu.js";
@@ -261,10 +262,11 @@ export function activate(host: BundleHost): BundleHandle {
   }
 
   /** Put a deck on screen as the document. Rejects with the reason, and the
-   *  open document stays. */
+   *  open document stays. Of a `blank` one there is nothing to report. */
   async function becomeDeck(
     name: string,
     bytes: Uint8Array,
+    blank = false,
   ): Promise<ImportReport> {
     const open = openDoor();
     if (!open) throw new Error(t(DECK.cannotOpen));
@@ -303,7 +305,7 @@ export function activate(host: BundleHost): BundleHandle {
             },
           ]
         : []),
-      ...reportDiagnostics(report),
+      ...(blank ? [] : reportDiagnostics(report)),
     ];
     if (stays()) host.diagnostics.set(IMPORT_DIAGNOSTICS, diagnostics);
     host.log.info(
@@ -337,8 +339,9 @@ export function activate(host: BundleHost): BundleHandle {
   const step = async (by: -1 | 1): Promise<string | null> => {
     const slide = store?.isDeck() ? store.activeSlide() : null;
     const target = slide ? store!.list()[slide.number - 1 + by] : undefined;
-    if (!target || !host.supports("viewport.pages@1")) return null;
-    return (await host.viewport.goToPage(target.pageId)) ? target.pageId : null;
+    return target && (await goToSlide(host, target.pageId))
+      ? target.pageId
+      : null;
   };
   // The slide show's typed commands are registered with the model, which
   // comes first; they run the show once it is contributed below.
@@ -631,6 +634,7 @@ export function activate(host: BundleHost): BundleHandle {
     openDeck,
     exportDeck,
     scopedKeys: deckContext,
+    application: kind.active,
     ...(host.supports("shell.openPanel@1")
       ? { openComments: () => host.shell.openPanel(COMMENTS_PANEL_ID) }
       : {}),

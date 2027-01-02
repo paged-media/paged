@@ -94,6 +94,9 @@ export function PanelCells({
       widthPt: width,
       heightPt: height,
       scale: magnified * size.dpr,
+      // What lies over the cells and every press is measured from the first
+      // of them.
+      headings: false,
       page: true,
       look,
     };

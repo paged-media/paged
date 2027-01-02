@@ -46,7 +46,9 @@ around it.
 5. **A Paged document is the kind the host has itself**, so the full editor runs the same doors.
 6. **An embedding host keeps receiving `.paged`** until it asks for the kind's own format with
    `files: "application"` in `createEditor`'s options. What a host stores today does not change under
-   it. Its save then names the format it hands over.
+   it. Its save then names the format it hands over. A workbook is in a `.paged` only in a frame on a
+   page, so `solo:sheet` is that page for a host that stores `.paged`, and a worksheet everywhere else
+   (`PAGED_FILE_PRESETS`, `src/profiles/presets.ts`).
 7. **The module hears whose files they are.** Registering a kind answers `active`: this editor keeps
    the kind's files. The module then restores nothing by itself and stores nothing in the browser,
    since a document of it lives nowhere but in its file and its recovery copy.

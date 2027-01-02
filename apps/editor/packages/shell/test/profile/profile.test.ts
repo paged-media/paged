@@ -582,6 +582,15 @@ describe("the application a profile names (ADR 1265)", () => {
       id: "mine",
       docks: "closed",
     });
+    const wide = { left: [["a"]], width: { left: 520 } };
+    expect(
+      read({ id: "mine", docks: wide }).profile.application?.docks,
+    ).toEqual(wide);
+    expect(
+      read({ id: "mine", docks: { ...wide, width: { left: 0 } } }).problems.map(
+        (p) => p.path,
+      ),
+    ).toEqual(["application.docks"]);
     const wrong = read({ id: "mine", exports: "x", docks: { left: ["a"] } });
     expect(wrong.profile.application).toEqual({ id: "mine" });
     expect(wrong.problems.map((p) => p.path)).toEqual([

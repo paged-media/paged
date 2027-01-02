@@ -81,6 +81,11 @@ export interface CodeEditorProps {
   readOnly?: boolean;
   /** Min editor height in CSS px (the widget grows with content). */
   minHeight?: number;
+  /** Take the height of what it stands in, which `minHeight` then does not
+   *  set: an editor that is its panel. */
+  fill?: boolean;
+  /** Shown while the text is empty. */
+  placeholder?: string;
   /** Accessible label / test hook passthrough (`data-*` is host'd). */
   ariaLabel?: string;
 }

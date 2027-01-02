@@ -22,6 +22,7 @@
 // arrangement.
 
 import { describe, expect, test } from "bun:test";
+import { createStrings } from "@paged-media/strings";
 import type {
   ControlBarGroupContribution,
   ControlContribution,
@@ -35,6 +36,7 @@ import {
   toolContext,
   type BarContextInput,
 } from "../../../src/chrome/control-bar/contexts";
+import { contextName } from "../../../src/chrome/control-bar/context-name";
 import {
   adaptLegacyGroup,
   applicableControls,
@@ -218,6 +220,64 @@ const offer = (over: Partial<BarOffer> = {}): BarOffer => ({
   legacy: [],
   prefs: { pins: [] },
   ...over,
+});
+
+describe("the name of a context", () => {
+  const strings = createStrings();
+  const name = (context: string) =>
+    contextName(strings, context, {
+      mode: (id) => (id === "design" ? "Design" : undefined),
+      module: (type) => (type === "wordDocument" ? "Word document" : undefined),
+    });
+  test.each(Object.entries(BAR_CONTEXT))("%s has one", (_, context) => {
+    expect(name(context)).not.toBe("");
+    expect(name(context)).not.toContain("paged.");
+  });
+  test("a workspace and a module's context go by their titles", () => {
+    expect(name(modeContext("design"))).toBe("Design workspace");
+    expect(name("wordDocument")).toBe("Word document");
+    expect(name(toolContext("paged.tool.pen"))).toBe("Tool");
+    expect(name("gone")).toBe("Document");
+  });
+});
+
+describe("the Type tool in hand", () => {
+  const type = "paged.tool.type";
+  test("says how it starts a text, and nothing while text is selected", () => {
+    expect(resolveBarContexts(state({ tool: type })).contexts).toEqual([
+      toolContext(type),
+      BAR_CONTEXT.document,
+    ]);
+    expect(
+      resolveBarContexts(state({ tool: type, text: true, caret: true }))
+        .contexts,
+    ).toEqual([BAR_CONTEXT.text, BAR_CONTEXT.caret]);
+    expect(
+      resolveBarContexts(
+        state({
+          tool: type,
+          text: true,
+          editContext: "word",
+          moduleStrip: true,
+        }),
+      ).contexts,
+    ).toEqual(["word"]);
+  });
+});
+
+describe("an application whose document is pages in the engine", () => {
+  test("has its module's controls, and none of a layout's pages and frames", () => {
+    const bar = (over: Partial<BarContextInput>) =>
+      resolveBarContexts(state({ ofKind: true, ...over })).contexts;
+    const tool = "paged.tool.type";
+    expect(bar({ editContext: "word", tool })).toEqual(["word"]);
+    expect(bar({ editContext: "deck", elements: 1 })).toEqual([
+      "deck",
+      BAR_CONTEXT.object,
+    ]);
+    // Before its module's context is there.
+    expect(bar({})).toEqual([BAR_CONTEXT.own]);
+  });
 });
 
 describe("an application's own document", () => {

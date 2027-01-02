@@ -149,6 +149,7 @@ const M = defineMessages("app.compatibilityReport", {
   explainInfo: "Worth knowing; nothing visible changed.",
   imported: "Imported",
   importedName: "Imported {name}",
+  openedName: "Opened {name}",
   exported: "Exported",
   exportedName: "Exported {name}",
   exactly: "nothing was left out",
@@ -280,13 +281,20 @@ export function summarizeLosses(losses: readonly LossEntry[]): LossSummary {
 }
 
 /** "Imported deck.pptx · 2 font substitutions · 1 unsupported effect · 3
- *  converted objects" (the UX strategy's §6.4). */
-export function summaryLine(report: CompatReport, t: T = translate): string {
+ *  converted objects" (the UX strategy's §6.4). `own`: an application
+ *  opened a file of its own kind, which is no import. */
+export function summaryLine(
+  report: CompatReport,
+  t: T = translate,
+  own = false,
+): string {
   const head =
     report.direction === "import"
-      ? report.name
-        ? t(M.importedName, { name: report.name })
-        : t(M.imported)
+      ? own && report.name
+        ? t(M.openedName, { name: report.name })
+        : report.name
+          ? t(M.importedName, { name: report.name })
+          : t(M.imported)
       : report.name
         ? t(M.exportedName, { name: report.name })
         : t(M.exported);

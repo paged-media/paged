@@ -133,6 +133,14 @@ pub fn render_web_flow_boundary_json(html: &str, frames_json: &str, flow_root: &
     out
 }
 
+/// The body of the `web_flow_pages` export (see
+/// [`crate::flow::pages_needed`]).
+pub fn web_flow_pages_count(html: &str, width: u32, height: u32, flow_root: &str) -> u32 {
+    perf::bump(Counter::BytesIn, (html.len() + flow_root.len()) as u64);
+    let root = (!flow_root.is_empty()).then_some(flow_root);
+    crate::flow::pages_needed(html, (width, height), root) as u32
+}
+
 /// The engine's work counters as JSON (`{"htmlParses":N,…}`) — only in the
 /// counting wasm (`scripts/build-wasm-perf.sh`), never the shipped one.
 #[cfg(all(feature = "perf-counters", target_arch = "wasm32"))]

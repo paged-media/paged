@@ -40,7 +40,7 @@ import {
 
 import { profileFromSearch } from "../../../src/profiles/from-url";
 import { PRESETS } from "../../../src/profiles/presets";
-import { SOLO_PROFILES } from "../../../src/solo/profiles";
+import { SOLO_NAMES, SOLO_PROFILES } from "../../../src/solo/profiles";
 
 type DebugFlags = typeof import("../../../src/app/debug-flags");
 
@@ -176,7 +176,7 @@ describe("setting url.solo", () => {
 
   test("every declared profile boots its bundle, and the ones it names beside it, in its own storage scope", () => {
     covers("setting:url.solo");
-    const names = Object.keys(SOLO_PROFILES).sort();
+    const names = [...SOLO_NAMES].sort();
     expect(names).toEqual([
       "paged.data",
       "paged.doc",
@@ -190,13 +190,16 @@ describe("setting url.solo", () => {
       const { profile, problems } = profileFromSearch(
         `?solo=${encodeURIComponent(name)}`,
       );
-      const solo = SOLO_PROFILES[name]!;
+      const bundleId = `media.${name}`;
       expect(problems).toEqual([]);
       expect(profile.bundles).toEqual([
-        solo.bundleId,
+        bundleId,
         ...(name === "paged.draw" ? ["media.paged.pdf"] : []),
       ]);
-      expect(profile.storageScope).toBe(`.solo.${solo.bundleId}`);
+      // A worksheet's panels are kept apart from those of the page it was on.
+      expect(profile.storageScope).toBe(
+        `.solo.${bundleId}${name === "paged.sheet" ? ".workbook" : ""}`,
+      );
       expect(profile.modes).not.toBe("all");
     }
   });

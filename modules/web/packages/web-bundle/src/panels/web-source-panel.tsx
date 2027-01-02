@@ -110,6 +110,7 @@ import {
   onCanvasPick,
   outlineEntryBoxes,
 } from "../outline-highlight";
+import { inWords } from "../finding-words";
 import { hostHere, onScreen } from "../open-document";
 import { loadWebSource, writeWebSource } from "../source-part";
 import { saveRequestsFor } from "../bar/save-requests";
@@ -854,11 +855,11 @@ function diagnosticsOf(
 ): WebDiagnostic[] {
   return [
     ...rendered.diagnostics,
-    ...diagnoseHtml(rendered.html),
+    ...diagnoseHtml(rendered.html).map(inWords),
     ...diagnoseFonts(rendered.css, fontFamilies, shownFamilies),
     // Named-flow lint (flow-from without flow-into etc.) — built in
     // web-model, wired here so it rides the same debounced cadence.
-    ...namedFlowDiagnostics(rendered.css),
+    ...namedFlowDiagnostics(rendered.css).map(inWords),
   ];
 }
 

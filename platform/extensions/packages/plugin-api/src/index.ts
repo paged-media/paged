@@ -140,6 +140,7 @@ export type {
 export type {
   ActiveDocumentChange,
   ActiveDocumentSurface,
+  DocumentCopies,
   DocumentOpenedEvent,
   DocumentsDoor,
 } from "./open-documents.js";
@@ -278,6 +279,7 @@ export type {
   MediaRead,
   MediaStoreOptions,
   NativeDocumentSurface,
+  NewDocumentPages,
   DocumentsSurface,
   OpenDocumentOptions,
   OpenDocumentResult,

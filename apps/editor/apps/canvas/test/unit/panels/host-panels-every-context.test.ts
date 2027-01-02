@@ -116,11 +116,12 @@ describe("the shared host panels and Free Transform in every edit context [edito
     expect(toolStaysInContext("paged.tool.zoom", [])).toBe(true);
   });
 
-  test("every solo profile keeps them, each once", () => {
+  test("every solo profile with objects on its pages keeps them, each once", () => {
     for (const profile of Object.values(SOLO_PROFILES)) {
-      // A picture editor has its own adjustments, tools and transform: there
-      // is no object on a page to change (image ADR 498).
-      if (profile.bundleId === "media.paged.image") {
+      // A picture editor has its own adjustments, tools and transform, and an
+      // HTML document its source: there is no object on a page to change
+      // (image ADR 498, web ADR 422).
+      if (["media.paged.image", "media.paged.web"].includes(profile.bundleId)) {
         expect(profile.panelIds).not.toContain("paged.picture-adjustments");
         expect(profile.toolIds).toEqual([]);
         continue;

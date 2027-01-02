@@ -27,12 +27,18 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { useLayoutEffect } from "react";
 
 import type { CanvasClient } from "@paged-media/client";
+import type {
+  DocumentKindContribution,
+  NewDocumentAnswers,
+} from "@paged-media/plugin-api";
 import {
   applicationStage,
   closeDocument,
   createEditorScope,
   historyKindOf,
   kindDocumentOf,
+  loadDocumentFile,
+  openDocumentIn,
   openFile,
   saveStateOf,
   setApplication,
@@ -47,7 +53,7 @@ import {
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { CanvasClient as Client } from "@paged-media/client";
 import { BOOK_KIND, bookKind } from "../support/book-kind";
-import { settle, TestShell } from "../support/test-shell";
+import { settle, testClient, TestShell } from "../support/test-shell";
 
 const CONTEXT = "media.paged.test.context.book";
 const MODES: ModeContribution[] = [
@@ -60,12 +66,61 @@ const MODES: ModeContribution[] = [
   },
 ];
 
+const PAGE_MODES: ModeContribution[] = [
+  { ...MODES[0]!, slots: { left: "test.left" } },
+];
+
 afterEach(cleanup);
+
+/** The same application with its document in the editor's engine: a letter is
+ *  the pages a blank document has. */
+async function letters() {
+  const blank = await (await testClient()).exportPaged();
+  return (editor: () => PagedEditor): DocumentKindContribution => {
+    // As the host's door does it: the bytes carry a name, a new one's too.
+    const show = async (name: string) =>
+      void (await openDocumentIn(
+        editor(),
+        (target) =>
+          loadDocumentFile(
+            target.client,
+            new File([blank.slice()], name),
+            target.callbacks(sinks, { remember: false }),
+          ),
+        { now: true },
+      ));
+    return {
+      id: BOOK_KIND,
+      title: "Letter",
+      formats: [
+        { id: "ltr", label: "Letter", extensions: [".ltr"], mimeType: "" },
+        {
+          id: "ltt",
+          label: "Letter template",
+          extensions: [".ltt"],
+          mimeType: "",
+          save: false,
+        },
+      ],
+      newDocument: () => show("Letter.ltr"),
+      open: (file) => show(file.name),
+      finishEdit: async () => undefined,
+      serialize: async () => ({ bytes: new Uint8Array(1), losses: [] }),
+    };
+  };
+}
 
 /** The module comes in after the shell, as a downloaded one does;
  *  `missing`: it never does. */
 async function mountApplication(
-  options: { missing?: boolean; spec?: Partial<ApplicationSpec> } = {},
+  options: {
+    missing?: boolean;
+    spec?: Partial<ApplicationSpec>;
+    /** What this book has beside the usual ones. */
+    kind?: Partial<DocumentKindContribution>;
+    /** In place of the book: a kind of pages in the engine. */
+    pages?: (editor: () => PagedEditor) => DocumentKindContribution;
+  } = {},
 ) {
   const { worker } = await headlessEngine();
   const client: CanvasClient = new Client({
@@ -76,8 +131,12 @@ async function mountApplication(
   const ready = new Promise<void>((r) => (settled = r));
   const spec = { id: "book", documentKind: BOOK_KIND, ...options.spec };
   setApplication(scope, spec, { ready: () => ready });
-  const { book, kind } = bookKind();
   const live: { editor?: PagedEditor; registries?: ShellRegistries } = {};
+  const { book, kind: own } = bookKind();
+  const kind = options.pages?.(() => live.editor!) ?? {
+    ...own,
+    ...options.kind,
+  };
   function Capture() {
     const editor = usePaged();
     const registries = useRegistries();
@@ -93,7 +152,7 @@ async function mountApplication(
         client={client}
         scope={scope}
         application={spec}
-        modes={MODES}
+        modes={options.pages ? PAGE_MODES : MODES}
         panels={[
           { id: "test.left", title: "Left", component: () => <p>left</p> },
           {
@@ -209,6 +268,59 @@ describe("an application's shell", () => {
     expect(app.q("[data-document-chip]")?.textContent).toBe("plan");
   });
 
+  test("its pages in the engine have no file until they come from one or are saved", async () => {
+    const app = await mountApplication({ pages: await letters() });
+    await app.arrive();
+    const origin = () => saveStateOf(app.scope).get().document?.origin;
+    const status = () => app.q("[data-save-status]")?.textContent;
+    expect(origin()).toEqual({ kind: "blank" });
+    expect(status()).toBe("Not saved yet");
+    const open = async (name: string) => {
+      await act(async () => {
+        await openFile(app.editor(), new File(["x"], name), sinks);
+      });
+      await settle();
+    };
+    await open("June.ltr");
+    expect(origin()).toEqual({ kind: "opened", name: "June.ltr" });
+    expect(status()).toBe("No changes");
+    // A template is where a document begins, not the document.
+    await open("Blue.ltt");
+    expect(origin()).toEqual({ kind: "blank" });
+  });
+
+  test("with nothing selected its control bar names no target", async () => {
+    const app = await mountApplication({ pages: await letters() });
+    await app.arrive();
+    expect(app.q("[data-paged-control-bar]")?.dataset.barContext).toBe(
+      "paged.layout.own",
+    );
+    expect(app.q("[data-bar-target]")).toBeNull();
+  });
+
+  test("its document row has the page views its own menus name", async () => {
+    const proof = "paged.view.toggleScreenPreview";
+    const row = async (rows: string[]) => {
+      const app = await mountApplication({
+        pages: await letters(),
+        spec: { menus: [{ menu: "View", rows }] },
+      });
+      await app.arrive();
+      await act(async () => {
+        app.registries.menus.register({
+          path: "View/Proof view",
+          command: proof,
+          group: "proof",
+        });
+      });
+      const shown = app.q("[data-dl-proof]") !== null;
+      cleanup();
+      return shown;
+    };
+    expect(await row([proof])).toBe(true);
+    expect(await row(["paged.view.zoomIn"])).toBe(false);
+  });
+
   test("Undo is the document's: its module takes the step", async () => {
     const app = await mountApplication();
     await app.arrive();
@@ -302,6 +414,41 @@ describe("an application's shell", () => {
     });
     await settle();
     expect(closed()).toEqual([]);
+  });
+
+  test("a kind that begins with a choice brings its own start, and no document comes before it", async () => {
+    const answered: (NewDocumentAnswers | undefined)[] = [];
+    const app = await mountApplication({
+      kind: {
+        async newDocument(_template, answers) {
+          answered.push(answers);
+        },
+        newForm: () => ({ title: "New book", fields: [] }),
+        start: ({ newDocument, open }) => (
+          <div data-book-start="">
+            <button onClick={() => newDocument({ cover: "red" })}>Red</button>
+            <button onClick={open}>Open</button>
+          </div>
+        ),
+      },
+    });
+    await app.arrive();
+    expect(app.q(START)?.dataset.applicationStart).toBe("choice");
+    expect(app.q("[data-book-start]")).not.toBeNull();
+    expect(app.q("[data-application-start-command]")).toBeNull();
+    expect([answered, kindDocumentOf(app.scope)]).toEqual([[], null]);
+
+    // The answer is given there, so New asks for none.
+    fireEvent.click(app.q("[data-book-start] button")!);
+    await settle();
+    expect(answered).toEqual([{ cover: "red" }]);
+    expect(app.q("[data-book-page]")).not.toBeNull();
+    expect(app.q("[data-book-start]")).toBeNull();
+
+    // Close leads back to it.
+    await act(async () => void (await closeDocument(app.editor())));
+    await settle();
+    expect(app.q("[data-book-start]")).not.toBeNull();
   });
 
   test("a module that did not load leaves a start screen that says so", async () => {

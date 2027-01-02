@@ -47,22 +47,29 @@ test.use({
 
 /** The panels a user can open, in the registry's order. */
 const panelsOf = (page: Page) =>
-  page.evaluate(() =>
-    (
+  page.evaluate(() => {
+    const { panels, features } = (
       globalThis as unknown as {
         __canvas: {
           registries: {
             panels: {
               list: () => Array<{ id: string; devOnly?: boolean }>;
             };
+            features: { allows: (kind: "panel", id: string) => boolean };
           };
         };
       }
-    ).__canvas.registries.panels
+    ).__canvas.registries;
+    return panels
       .list()
-      .filter((p) => !p.devOnly && p.id !== "paged.canvas")
-      .map((p) => p.id),
-  );
+      .filter(
+        (p) =>
+          !p.devOnly &&
+          p.id !== "paged.canvas" &&
+          features.allows("panel", p.id),
+      )
+      .map((p) => p.id);
+  });
 
 /** Opens a document through the editor's own file input. */
 async function openFile(page: Page, file: string): Promise<void> {

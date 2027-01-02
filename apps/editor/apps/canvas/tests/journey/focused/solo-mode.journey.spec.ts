@@ -191,19 +191,22 @@ test.describe("journey · solo mode (paged.draw)", () => {
 
   // ── EVERY PROFILE ──────────────────────────────────────────────────
   //
-  // Table-driven, and the table is the point: the seven profiles are NOT
-  // one shape with seven names. Their document sizes differ because their
+  // Table-driven, and the table is the point: the profiles are NOT
+  // one shape with many names. Their document sizes differ because their
   // applications differ — draw wants a square artboard, image a landscape
   // canvas, doc a LETTER PAGE (a word processor is page-shaped, and
   // giving it an artboard would be applying a template instead of asking
-  // what the thing is), web/data keep pages because their product IS
-  // pagination, and slide is a 16:9 slide.
+  // what the thing is), web keeps pages because its product IS pagination,
+  // data begins with the choice of a template and so without a page, and
+  // slide is a 16:9 slide. paged.sheet has no page at all:
+  // worksheet.journey.spec.ts is its own.
   //
   // Each row asserts the identity that makes that profile itself, plus
   // the two invariants every profile must hold.
   const PROFILES: {
     name: string;
-    sizePt: [number, number];
+    /** Null: it begins with a choice, and has no page before it. */
+    sizePt: [number, number] | null;
     ownPanel: string;
     menusPresent: string[];
     menusAbsent: string[];
@@ -213,14 +216,6 @@ test.describe("journey · solo mode (paged.draw)", () => {
       sizePt: [1600, 1200],
       ownPanel: "media.paged.image.panel.adjustments",
       menusPresent: ["Image", "File", "Edit"],
-      menusAbsent: ["Layout", "Type", "Draw"],
-    },
-    {
-      name: "paged.sheet",
-      sizePt: [1400, 900],
-      ownPanel: "media.paged.sheet.panel.workbook",
-      // The module's menu, in the brief's word for its work.
-      menusPresent: ["Spreadsheets", "File", "Edit"],
       menusAbsent: ["Layout", "Type", "Draw"],
     },
     {
@@ -234,19 +229,20 @@ test.describe("journey · solo mode (paged.draw)", () => {
     },
     {
       name: "paged.web",
-      sizePt: [612, 792],
+      // A4: the paper of a source that names none.
+      sizePt: [595.27563, 841.8898],
       ownPanel: "media.paged.web.panel.source",
-      // KEEPS Layout: paged.web's output is a page run.
-      menusPresent: ["Web", "File", "Layout"],
-      menusAbsent: ["Draw", "Spreadsheets"],
+      // Its pages follow the source (web ADR 422): nothing to lay out.
+      menusPresent: ["File", "Edit", "View"],
+      menusAbsent: ["Web", "Layout", "Type", "Object"],
     },
     {
       name: "paged.data",
-      sizePt: [612, 792],
+      sizePt: null,
       ownPanel: "media.paged.data.panel.workspace",
-      // KEEPS Layout AND Data: its headline verb GENERATES pages.
-      menusPresent: ["Data", "File", "Layout"],
-      menusAbsent: ["Draw", "Spreadsheets"],
+      // The pages are made, not laid out (data ADR 574).
+      menusPresent: ["Data", "File", "Insert"],
+      menusAbsent: ["Layout", "Draw", "Spreadsheets"],
     },
     {
       name: "paged.slide",
@@ -264,9 +260,14 @@ test.describe("journey · solo mode (paged.draw)", () => {
     }) => {
       const designer = new Designer(page);
       await designer.open({ search: `?solo=${profile.name}` });
-      await expect
-        .poll(async () => (await probe(page)).pageCount, { timeout: 25_000 })
-        .toBe(1);
+      if (profile.sizePt)
+        await expect
+          .poll(async () => (await probe(page)).pageCount, { timeout: 25_000 })
+          .toBe(1);
+      else
+        await expect(
+          page.locator('[data-application-start="choice"]'),
+        ).toBeVisible({ timeout: 25_000 });
       const p = await probe(page);
 
       // Its OWN document shape — not a shared default.

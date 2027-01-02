@@ -88,6 +88,14 @@ export interface BlitzGlue {
     framesJson: string,
     flowRoot: string,
   ) => string;
+  /** How many frames of one size the flow takes (web ADR 421). Absent in an
+   *  artifact built before the export existed. */
+  web_flow_pages?: (
+    html: string,
+    widthPx: number,
+    heightPx: number,
+    flowRoot: string,
+  ) => number;
   /** One frame plus the map from paint back to the DOM (text clusters →
    *  text nodes, element boxes): `{ layer, text, boxes }` JSON. Absent in
    *  an artifact built before the export existed. */
@@ -160,6 +168,14 @@ export interface WebEngine {
     frames: { widthPx: number; heightPx: number }[],
     flowRoot?: string,
   ): WebFlowRender | null;
+  /** How many frames of one size a flow takes, at least one; `null` on a
+   *  wasm failure. Absent on an engine built before it counted. */
+  flowPages?(
+    html: string,
+    widthPx: number,
+    heightPx: number,
+    flowRoot?: string,
+  ): number | null;
   /** One frame with its text map and element boxes (in-frame editing, the
    *  outline highlight), or `null` on a wasm failure or an engine without
    *  the export. Optional so engines built for one purpose (test stubs)
@@ -201,6 +217,7 @@ export function engineExtras(
   warn: (m: string) => void = () => {},
 ): Pick<
   WebEngine,
+  | "flowPages"
   | "registerFont"
   | "faceFamily"
   | "bundledFont"
@@ -220,6 +237,21 @@ export function engineExtras(
     }
   };
   return {
+    flowPages: glue.web_flow_pages
+      ? (html, widthPx, heightPx, flowRoot) => {
+          try {
+            return glue.web_flow_pages!(
+              html,
+              widthPx,
+              heightPx,
+              flowRoot ?? "",
+            );
+          } catch (err) {
+            warn(`web engine: web_flow_pages threw — ${stringifyErr(err)}`);
+            return null;
+          }
+        }
+      : undefined,
     registerFont: glue.register_font
       ? (bytes, family) =>
           json(() => glue.register_font!(bytes, family), [] as string[])

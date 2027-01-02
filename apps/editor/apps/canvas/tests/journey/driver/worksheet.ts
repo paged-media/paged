@@ -18,6 +18,7 @@
 // reader reads it, in the accessible grid.
 
 import { expect, type Page } from "@playwright/test";
+import { PNG } from "pngjs";
 
 import { cellOfA1 } from "@paged-media/sheet-host-model/a1";
 
@@ -40,9 +41,24 @@ export class Worksheet {
   readonly tab = (name: string) =>
     this.page.getByTestId("sheet-tab").filter({ hasText: name });
 
-  async open(search = "?profile=solo:sheet-next"): Promise<void> {
+  async open(search = "?profile=solo:sheet"): Promise<void> {
     await this.page.goto(`/${search}`);
     await this.ready();
+    await expect.poll(() => this.inked()).toBeGreaterThan(1000);
+  }
+
+  /** How many pixels at the top left of the cells are not white: lines,
+   *  headings, values. The whole canvas would count the scroll bars over
+   *  it, and a sheet that never appeared would pass. */
+  async inked(): Promise<number> {
+    const canvas = this.page.getByTestId("sheet-worksheet-canvas");
+    const { x, y } = (await canvas.boundingBox())!;
+    const clip = { x, y, width: 400, height: 200 };
+    const png = PNG.sync.read(await this.page.screenshot({ clip }));
+    let n = 0;
+    for (let i = 0; i < png.data.length; i += 4)
+      if (png.data[i]! < 250 || png.data[i + 1]! < 250) n += 1;
+    return n;
   }
 
   /** The cells are drawn and the grid takes keys. */

@@ -93,8 +93,9 @@ test.describe("journey · how fast a worksheet answers", () => {
     });
     const typing = p95(lag);
 
-    // A scroll of three seconds, a wheel event a frame.
-    const gaps = await page.evaluate(async () => {
+    // A scroll of three seconds, a wheel event a frame. How many frames the
+    // browser itself had says whether a slow number is the machine's.
+    const { gaps, offered } = await page.evaluate(async () => {
       const w = globalThis as unknown as Timed;
       const area = document.querySelector(
         '[data-testid="sheet-frame-surface"]',
@@ -104,7 +105,9 @@ test.describe("journey · how fast a worksheet answers", () => {
       await frame();
       w.__shown.length = 0;
       const end = performance.now() + 3_000;
-      while ((await frame()) < end)
+      let offered = 0;
+      while ((await frame()) < end) {
+        offered += 1;
         area.dispatchEvent(
           new WheelEvent("wheel", {
             deltaY: 37,
@@ -115,10 +118,12 @@ test.describe("journey · how fast a worksheet answers", () => {
             cancelable: true,
           }),
         );
-      return w.__shown.slice(1).map((s, i) => s - w.__shown[i]!);
+      }
+      const gaps = w.__shown.slice(1).map((s, i) => s - w.__shown[i]!);
+      return { gaps, offered };
     });
     const scrolling = p95(gaps);
-    const said = `keys p95 ${typing.toFixed(1)} ms of ${lag.length}, scroll frames p95 ${scrolling.toFixed(1)} ms of ${gaps.length}`;
+    const said = `keys p95 ${typing.toFixed(1)} ms of ${lag.length}, scroll frames p95 ${scrolling.toFixed(1)} ms of ${gaps.length}, the browser had ${offered}`;
     console.log(said);
     test.info().annotations.push({ type: "speed", description: said });
     expect(typing).toBeLessThanOrEqual(50);

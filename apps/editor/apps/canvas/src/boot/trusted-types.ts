@@ -78,8 +78,8 @@ interface DefaultPolicyFactory {
  *     worker and script URLs are the page's origin, a blob it made, or the
  *     module host). Without it, the host's own policy must admit them.
  *   - `paged-code-highlight`, `paged-plugin-glyph`, `paged-demo-script`,
- *     `paged-sheet-grid`, `paged-web-preview` — the named policies of the
- *     places that make markup or script on purpose
+ *     `paged-web-preview` — the named policies of the places that make
+ *     markup or script on purpose
  *     (`@paged-media/helpers` trustedHtml / trustedScript), each created
  *     once per page on first use.
  */
@@ -88,7 +88,6 @@ export const TRUSTED_TYPES_POLICY_NAMES = [
   "paged-code-highlight",
   "paged-plugin-glyph",
   "paged-demo-script",
-  "paged-sheet-grid",
   "paged-web-preview",
 ] as const;
 

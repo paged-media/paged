@@ -44,6 +44,8 @@ export const BACKENDS: Readonly<Record<string, Backends>> = {
   "media.paged.image": {
     shell: { ...shell, exitEditContext: async () => false },
   },
+  // The HTML page as an application's document (`shell.enterEditContext@1`).
+  "media.paged.web": { shell },
   // The Slides and Notes panels (`viewport.pages@1`), Insert ▸ Shapes…
   // (`shell.openPanel@1`), Edit text (`viewport.revealText@2`) and Export
   // original (`shell.saveFile@1`).

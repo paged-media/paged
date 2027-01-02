@@ -62,7 +62,8 @@ describe("webBundle.activate", () => {
     // W-01 — the bake-path "Render web frame to canvas" command joins the
     // insert command (the honest not-loaded affordance); ADR-020 rung 2 adds
     // the flow commands (thread a source across frames + render the flow);
-    // Direct Layout 27.02 opens Web source at a tab from Properties.
+    // Direct Layout 27.02 opens Web source at a tab from Properties. Those of
+    // the application of web documents come last, and decline here (ADR 422).
     expect(fake.ids("commands")).toEqual([
       "media.paged.web.command.insertWebFrame",
       "media.paged.web.command.renderWebFrame",
@@ -72,6 +73,10 @@ describe("webBundle.activate", () => {
       "media.paged.web.command.threadWebFlowNamed",
       "media.paged.web.command.bakeWebFrame",
       "media.paged.web.command.openWebSource",
+      "media.paged.web.command.redrawPages",
+      "media.paged.web.command.browserPreview",
+      "media.paged.web.command.exportHtml",
+      "media.paged.web.command.saveFlattenedCopy",
     ]);
   });
 

@@ -20,8 +20,6 @@
 
 import { readFile } from "node:fs/promises";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { PNG } from "pngjs";
-
 import { parts } from "../../headless/file-parts";
 import {
   diskDoes,
@@ -83,17 +81,6 @@ const GPU_HAND = `{
 const hand = (page: Page, what: "lose" | "refuse" | "allow") =>
   page.evaluate((w) => new BroadcastChannel("gpu-hand").postMessage(w), what);
 
-/** How many pixels of the cells are not white: the lines and the values. */
-async function inked(sheet: Worksheet): Promise<number> {
-  const png = PNG.sync.read(
-    await sheet.page.getByTestId("sheet-worksheet-canvas").screenshot(),
-  );
-  let n = 0;
-  for (let i = 0; i < png.data.length; i += 4)
-    if (png.data[i]! < 250 || png.data[i + 1]! < 250) n += 1;
-  return n;
-}
-
 test.describe("journey · the display of a worksheet", () => {
   test("without WebGPU it says so, keeps the workbook and draws nothing else @feat:editor-shell.solo-mode @level:edge", async ({
     page,
@@ -109,7 +96,7 @@ test.describe("journey · the display of a worksheet", () => {
       `Object.defineProperty(WorkerNavigator.prototype, "gpu", { get: () => undefined });`,
     );
     await withDisk(page);
-    await page.goto("/?profile=solo:sheet-next");
+    await page.goto("/?profile=solo:sheet");
     const sheet = new Worksheet(page);
     await expect(sheet.root()).toHaveAttribute(
       "data-worksheet-state",
@@ -143,7 +130,7 @@ test.describe("journey · the display of a worksheet", () => {
     await page.keyboard.press("Enter");
     await expect(sheet.cell("A3")).toHaveText("123");
     await expect(sheet.root()).toHaveAttribute("data-worksheet-state", "ready");
-    await expect.poll(() => inked(sheet)).toBeGreaterThan(1000);
+    await expect.poll(() => sheet.inked()).toBeGreaterThan(1000);
   });
 
   test("a device lost in the middle of a save changes nothing in the file @feat:editor-shell.solo-mode @level:edge", async ({
@@ -217,7 +204,7 @@ test.describe("journey · the display of a worksheet", () => {
     await expect(sheet.field()).toHaveValue("=A1*2");
     await page.keyboard.press("Enter");
     await expect(sheet.cell("A2")).toHaveText("6");
-    await expect.poll(() => inked(sheet)).toBeGreaterThan(1000);
+    await expect.poll(() => sheet.inked()).toBeGreaterThan(1000);
   });
 
   test("no 2D canvas takes part @feat:editor-shell.solo-mode @level:edge", async ({
@@ -251,7 +238,7 @@ ${watch}`);
     await page.mouse.move(400, 400);
     await page.mouse.wheel(0, 600);
     await sheet.goTo("A1");
-    await expect.poll(() => inked(sheet)).toBeGreaterThan(1000);
+    await expect.poll(() => sheet.inked()).toBeGreaterThan(1000);
     expect(
       await page.evaluate(
         () => (globalThis as unknown as { __twoD: string[] }).__twoD,

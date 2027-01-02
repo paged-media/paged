@@ -35,6 +35,8 @@ the code as it stood, for decisions made earlier; their status says so.
 | [418](418-one-source-model-and-bake-in-rust.md) | The source model and the bake are in Rust: the editor asks a small wasm, a host without an editor uses `web-file` | Accepted 2026-12-30 |
 | [419](419-html-files-open-and-place-everywhere.md) | An HTML file opens as a document and is placed in a frame on every surface, with the files beside it | Accepted 2026-12-30 |
 | [420](420-the-objects-and-commands-of-web-frames-are-rust.md) | The objects and commands of web frames are Rust: the editor asks a small wasm, every other host the crate, and one script holds them equal | Accepted 2026-12-30 |
+| [421](421-the-pages-a-source-takes.md) | The size, the margin and the number of the pages a source takes are worked out in `web-render`, for the editor and for every other host; text beside a block continues in the next frame | Accepted 2027-01-02 |
+| [422](422-a-web-document-is-its-source.md) | In an application of its own a web document is its source: the pages follow it in the step of the edit, its `@page` rule is the paper, and a flattened copy leaves it as it is | Accepted 2027-01-02 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

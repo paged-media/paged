@@ -41,6 +41,7 @@ import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
+import { goToSlide } from "../go-to-slide.js";
 import { NOTES } from "../messages.js";
 import type { SlidesStore } from "../slides-model.js";
 import { NotesDrafts } from "./notes-drafts.js";
@@ -123,7 +124,7 @@ export function makeNotesPanel(
     const at = slide ? list.indexOf(slide) : -1;
     const step = (delta: -1 | 1) => {
       const target = list[at + delta];
-      if (target) void host.viewport.goToPage(target.pageId);
+      if (target) void goToSlide(host, target.pageId);
     };
     const saved = slide?.state.notes ?? "";
     // This slide's draft, else what the document holds (an undo underneath
@@ -256,7 +257,7 @@ export function makeNotesPanel(
             </span>
             <button
               type="button"
-              onClick={() => void host.viewport.goToPage(o.pageId)}
+              onClick={() => void goToSlide(host, o.pageId)}
             >
               {t(NOTES.goToFailed, { number: o.number })}
             </button>

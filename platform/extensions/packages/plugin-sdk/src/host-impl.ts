@@ -68,7 +68,6 @@ import type {
   PartsSurface,
   MediaSurface,
   MediaItem,
-  NativeDocumentSurface,
   BundleHost,
   CommandContribution,
   ClipboardSurface,
@@ -227,6 +226,10 @@ import {
   createDocumentsSurface,
   type DocumentsBackend,
 } from "./doors-documents.js";
+import {
+  createNativeDocumentSurface,
+  type NativeDocumentBackend,
+} from "./doors-native-document.js";
 import {
   createPublicationSurface,
   type PublicationBackend,
@@ -721,24 +724,9 @@ export interface TextCaretBackend {
 export interface TextSelectionBackend {
   read(): TextSelection | null;
   subscribe(listener: () => void): () => void;
-}
-
-/**
- * The backend the editor injects to back `host.nativeDocument` (ADR-021 /
- * document-model direction): the isolate-safe replacement for an importer/
- * exporter reaching through `host.editor.client`. It exposes read access to
- * the document's CORE-OWNED native parts (the `paged/core/` MODEL + COMPOSITION
- * parts) plus a `open` that loads a plugin-produced native/importable package
- * as the active document. The SDK adapter owns the capability gate; this
- * backend only does the raw IO. A headless host injects no backend → the reads
- * answer `null`/`[]`, `open` rejects, and `supports("document.readNative@1")` /
- * `supports("document.openNative@1")` are false (the honest no-backend door).
- */
-export interface NativeDocumentBackend {
-  readModel(): Promise<Uint8Array | null>;
-  readComposition(): Promise<Uint8Array | null>;
-  listParts(prefix?: string): Promise<string[]>;
-  open(bytes: Uint8Array): Promise<void>;
+  /** Take the caret out of the text: `host.selection.set` selects as a
+   *  click does, and a click leaves the text. */
+  clear?(): void;
 }
 
 /**
@@ -3540,6 +3528,7 @@ export function createBundleHost(
         "capabilities.document.write",
       );
       const editor = getEditor();
+      options?.textSelection?.clear?.();
       const applied = await editor.client.setElementSelection(ids, mode);
       editor.selection.setElementSelection(applied);
       // The selection box is drawn from the host's geometry mirror, which
@@ -5461,40 +5450,11 @@ export function createBundleHost(
     },
   };
 
-  // ----------------------------------------------- nativeDocument
-  // The isolate-safe NATIVE-DOCUMENT door (ADR-021 / document-model direction):
-  // the isolate-safe replacement for an importer/exporter reaching through
-  // `host.editor.client`. It forwards to an EDITOR-INJECTED backend (like
-  // `assetSource`): the reads (readModel/readComposition/listParts) are gated on
-  // `capabilities.document.readNative`, `open` on `capabilities.document.openNative`
-  // — both READ-style gates that THROW in 'enforce' and warn+proceed in 'warn'.
-  // No backend injected → the reads answer the honest null/`[]`, `open` throws,
-  // and supports("document.readNative@1")/("document.openNative@1") are false.
-  const nativeDocBackend = options?.nativeDocument;
-  const nativeDocument: NativeDocumentSurface = {
-    async readModel() {
-      requireNativeRead("nativeDocument.readModel");
-      return nativeDocBackend ? nativeDocBackend.readModel() : null;
-    },
-    async readComposition() {
-      requireNativeRead("nativeDocument.readComposition");
-      return nativeDocBackend ? nativeDocBackend.readComposition() : null;
-    },
-    async listParts(prefix) {
-      requireNativeRead("nativeDocument.listParts");
-      return nativeDocBackend ? nativeDocBackend.listParts(prefix) : [];
-    },
-    async open(bytes) {
-      requireNativeOpen("nativeDocument.open");
-      if (!nativeDocBackend) {
-        throw new Error(
-          "host.nativeDocument.open: the host wired no nativeDocument backend " +
-            '(supports("document.openNative@1") is false; the editor injects one)',
-        );
-      }
-      return nativeDocBackend.open(bytes);
-    },
-  };
+  const nativeDocument = createNativeDocumentSurface(
+    options?.nativeDocument,
+    requireNativeRead,
+    requireNativeOpen,
+  );
 
   const documents = createDocumentsSurface(
     options?.documents,
@@ -6153,6 +6113,8 @@ export function createBundleHost(
     // a package as the active document (ADR-021).
     featureSet.add("document.readNative@1");
     featureSet.add("document.openNative@1");
+    if (options.nativeDocument.create)
+      featureSet.add("document.createNative@1");
   }
   if (options?.pages) {
     // v70 — page navigation and the active-page event are the editor's.
@@ -6171,6 +6133,7 @@ export function createBundleHost(
   if (options?.openDocuments) {
     featureSet.add("document.active@1");
     featureSet.add("document.forDocument@1");
+    if (options.openDocuments.copy) featureSet.add("documents.copy@1");
   }
   if (options?.workers) {
     // The workers door always exists (no-worker fallback: spawn rejects);
@@ -6279,6 +6242,23 @@ export function createBundleHost(
     options?.strings ?? englishStrings(),
   );
 
+  const opened = createDocumentsDoor({
+    host: () => host,
+    backend: options?.openDocuments,
+    store,
+    build: (editor) =>
+      createBundleHost(editor, manifest, {
+        ...options,
+        openDocuments: undefined,
+        objects: objectRegistry,
+      }),
+    requireExport: (door) =>
+      requireDeclared(
+        hasDocuments("export"),
+        door,
+        "capabilities.documents.export",
+      ),
+  });
   const host: BundleHost = {
     manifest,
     strings,
@@ -6297,7 +6277,7 @@ export function createBundleHost(
     parts,
     media,
     nativeDocument,
-    documents,
+    documents: { ...documents, withCopy: opened.withCopy },
     publication,
     network,
     dataProviders,
@@ -6320,17 +6300,7 @@ export function createBundleHost(
     tools,
     objects,
     model,
-    forDocument: createDocumentsDoor({
-      host: () => host,
-      backend: options?.openDocuments,
-      store,
-      build: (editor) =>
-        createBundleHost(editor, manifest, {
-          ...options,
-          openDocuments: undefined,
-          objects: objectRegistry,
-        }),
-    }),
+    forDocument: opened.forDocument,
     supports: (feature) => {
       // `storage.blob@1` means bytes persist: a wired store that says it
       // cannot persist right now does not count (HOST-2).

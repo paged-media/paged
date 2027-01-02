@@ -16,11 +16,8 @@
 // paged.sheet as a program (editor ADR 1265, sheet ADR 546): a worksheet in
 // the centre and nothing of a page. Its document is a workbook, which its
 // module makes, opens and saves; the page the editor holds beside it is never
-// shown.
-//
-// Until it has passed its sign-off it is a preset of its own,
-// `solo:sheet-next`, that nothing links to; `solo:sheet` is the sheet on a
-// page.
+// shown. A host that stores `.paged` files has the sheet on a page instead
+// (`SHEET_ON_A_PAGE`, profiles.ts).
 
 import type { EditorProfile } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";

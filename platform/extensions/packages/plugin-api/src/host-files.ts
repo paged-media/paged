@@ -20,6 +20,8 @@
 // act on the document that is open, and `contribute.documentKind`, which
 // brings the document itself.
 
+import type { ComponentType } from "react";
+
 import type {
   Disposable,
   ExporterContribution,
@@ -152,6 +154,14 @@ export interface NewDocumentForm {
   check?(answers: NewDocumentAnswers): { problem?: string; note?: string };
 }
 
+/** What the host hands a kind's {@link DocumentKindContribution.start}. */
+export interface DocumentStartProps {
+  /** New, with `answers` in the place of the form. */
+  newDocument(answers: NewDocumentAnswers): void;
+  /** Open: the host asks for the file. */
+  open(): void;
+}
+
 /**
  * What an application opens, edits and saves. A kind that shows its document
  * itself (it has a `revision`) marks the element that takes its keys with
@@ -180,6 +190,11 @@ export interface DocumentKindContribution {
   ): Promise<void>;
   /** What New asks first. Absent: nothing, New makes the usual document. */
   newForm?(): NewDocumentForm;
+  /** What stands in the centre while no document is open, in the place of the
+   *  host's start screen: for an application that begins with a choice (a
+   *  template, then the data for it). The editor then starts without a
+   *  document. */
+  start?: ComponentType<DocumentStartProps>;
   /** Open `file`. Resolves and rejects as `newDocument` does. */
   open(file: DocumentFile): Promise<void>;
   /** Where typing begins in the document `newDocument` or `open` has put on

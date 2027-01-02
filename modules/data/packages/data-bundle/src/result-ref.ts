@@ -103,6 +103,12 @@ export interface RecordsMethods {
   usedRecords?(): QueryResultRef | null;
   /** Throws {@link StaleRecordsError} unless `ref` is current. */
   requireCurrent?(ref: QueryResultRef): Promise<void>;
+  /** The records a merge of `query` reads, and the reference they are of:
+   *  what the pages made in a copy of the document are filled from (data ADR
+   *  574). The query is run first when it has no result. */
+  recordsToMerge?(
+    query: string,
+  ): Promise<{ ref: QueryResultRef | null; records: unknown }>;
 }
 
 export interface RecordsDeps {
@@ -177,6 +183,13 @@ export function recordRefs(deps: RecordsDeps) {
       const now = await statusOf(ref);
       if (now.status !== "current") throw new StaleRecordsError(ref, now);
     },
+    async recordsToMerge(query: string) {
+      const { ref, records } = await mergeInput(
+        await deps.ensureEngine(),
+        query,
+      );
+      return { ref, records };
+    },
   } satisfies Required<RecordsMethods>;
 
   /** On an engine without snapshots: the records a merge places, read the
@@ -236,6 +249,33 @@ export function recordRefs(deps: RecordsDeps) {
     return held;
   }
 
+  /** What a merge or a repeat of `query` reads: the reference (refused
+   *  when stale) and its records (as written where the snapshot holds
+   *  them), the same records in the same order as the query names them.
+   *  `written` is the id they are delivered under where that is not the
+   *  query's (an engine without snapshots). */
+  async function mergeInput(
+    e: DataEngineLike,
+    query: string,
+    given?: QueryResultRef,
+  ): Promise<{
+    ref: QueryResultRef | null;
+    records: unknown;
+    written?: string;
+  }> {
+    const ref = await refFor(query, given);
+    try {
+      if (ref && e.merge_records_of)
+        return { ref, records: e.merge_records_of(ref) };
+      const written = await asWritten(query);
+      return { ref, records: e.merge_records!(written), written };
+    } catch (err) {
+      throw new Error(`the query has no records to merge: ${errText(err)}`, {
+        cause: err,
+      });
+    }
+  }
+
   return {
     methods,
     state(): RecordsState {
@@ -253,32 +293,7 @@ export function recordRefs(deps: RecordsDeps) {
       return ref.keys.length;
     },
     refFor,
-    /** What a merge or a repeat of `query` reads: the reference (refused
-     *  when stale) and its records (as written where the snapshot holds
-     *  them), the same records in the same order as the query names them.
-     *  `written` is the id they are delivered under where that is not the
-     *  query's (an engine without snapshots). */
-    async mergeInput(
-      e: DataEngineLike,
-      query: string,
-      given?: QueryResultRef,
-    ): Promise<{
-      ref: QueryResultRef | null;
-      records: unknown;
-      written?: string;
-    }> {
-      const ref = await refFor(query, given);
-      try {
-        if (ref && e.merge_records_of)
-          return { ref, records: e.merge_records_of(ref) };
-        const written = await asWritten(query);
-        return { ref, records: e.merge_records!(written), written };
-      } catch (err) {
-        throw new Error(`the query has no records to merge: ${errText(err)}`, {
-          cause: err,
-        });
-      }
-    },
+    mergeInput,
     /** The batch plan of `query`'s records (§10), of a current reference. */
     async planBatch(
       e: DataEngineLike,

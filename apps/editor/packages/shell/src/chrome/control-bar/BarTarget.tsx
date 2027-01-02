@@ -21,7 +21,9 @@
 // 4 words", "Rectangle", "3 objects") and, for a text frame, offers the
 // Frame | Text switch: the frame as an object, or the text inside it
 // (a caret at its start). It extends the frame levels of editor ADR 1215
-// (frame-levels.tsx) to text frames.
+// (frame-levels.tsx) to text frames. An application (editor ADR 1267) has
+// no levels of its text, and names an object only: with none selected, what
+// one types in and works on is the document.
 
 import type { ElementId } from "@paged-media/client";
 import { useStrings } from "@paged-media/strings";
@@ -31,7 +33,11 @@ import { useObjectModel } from "../../catalog/object-model";
 import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
-import { useModuleDocument } from "../../state/documents/document-kind";
+import {
+  applicationOf,
+  useModuleDocument,
+} from "../../state/documents/document-kind";
+import { useEditorScope } from "../../state/editor-scope";
 import { useContextStays } from "../../state/edit-context-stack";
 import { frameTextRange } from "../../state/frame-text";
 import { useOptionalRegistries } from "../../state/registries-context";
@@ -347,33 +353,37 @@ export function BarTarget({ context }: { context: string }) {
   const own = useModuleDocument();
   const stays = useContextStays();
   const client = useOptionalCanvasClient();
+  const application = applicationOf(useEditorScope()) !== null;
+  const typing = useOptionalContentSelection()?.contentSelection != null;
+  const objects = useOptionalSelection()?.elementSelection.length ?? 0;
   // The selection of a document the engine does not hold, or one that is
   // what its context edits, is its module's, whose controls say what they
   // act on.
-  if (own || stays) return null;
-  return client ? (
-    <FrameTarget context={context} />
-  ) : (
-    <Target context={context} frame={null} />
-  );
+  if (own || stays || (application && (typing || objects === 0))) return null;
+  const view = { context, levelled: !application };
+  return client ? <FrameTarget {...view} /> : <Target {...view} frame={null} />;
 }
 
-function FrameTarget({ context }: { context: string }) {
-  return <Target context={context} frame={useFrameLevels()} />;
+interface TargetView {
+  context: string;
+  /** A text or a cell is offered the frame around it. */
+  levelled: boolean;
+}
+
+function FrameTarget(view: TargetView) {
+  return <Target {...view} frame={useFrameLevels()} />;
 }
 
 function Target({
   context,
+  levelled,
   frame,
-}: {
-  context: string;
-  frame: FrameLevelsView | null;
-}) {
+}: TargetView & { frame: FrameLevelsView | null }) {
   const strings = useStrings();
   const name = useTargetText();
   const cell = useCellLevels();
   const text = useTextLevels();
-  const levels = text ?? cell;
+  const levels = levelled ? (text ?? cell) : null;
   const named = (
     <span
       // Announced as it changes: what the controls after it edit.

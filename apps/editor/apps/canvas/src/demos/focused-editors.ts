@@ -49,7 +49,10 @@ async function open(preset: string) {
   editor?.dispose();
   page.stage.replaceChildren();
   page.status(`starting ${preset}…`);
-  editor = await createEditor(page.stage, { profile: preset });
+  editor = await createEditor(page.stage, {
+    profile: preset,
+    files: "application",
+  });
   page.status(`${preset} ready`);
 }
 select.addEventListener("change", () => void open(select.value));

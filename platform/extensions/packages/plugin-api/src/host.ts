@@ -111,9 +111,10 @@ import type {
 } from "./workbooks.js";
 
 import type { DocumentSurface } from "./host-document.js";
-import type { DocumentsDoor } from "./open-documents.js";
+import type { DocumentCopies, DocumentsDoor } from "./open-documents.js";
 import type { ControlBarDoors } from "./host-control-bar.js";
 import type { FileDoors } from "./host-files.js";
+import type { NativeDocumentSurface } from "./host-native-document.js";
 import type { MenuContribution } from "./host-menu.js";
 import type { ViewSurfaceDoors } from "./view-surface.js";
 import type { OpenPanelOptions, ShellFiles } from "./host-shell.js";
@@ -1066,6 +1067,10 @@ export type { DocumentSurface } from "./host-document.js";
 export type { DocumentOpenedEvent } from "./open-documents.js";
 export type { ControlBarDoors } from "./host-control-bar.js";
 export type { FileDoors } from "./host-files.js";
+export type {
+  NativeDocumentSurface,
+  NewDocumentPages,
+} from "./host-native-document.js";
 
 /**
  * The schema'd value of one `x-paged:*` Label entry (facility design
@@ -1109,7 +1114,8 @@ export interface BakeContext {
 export interface SelectionSurface {
   get(): ElementId[];
   /** Select as a click does: the host's selection AND the selection box
-   *  drawn around it follow. Resolves the ids the engine applied. */
+   *  drawn around it follow, and a caret leaves its text. Resolves the ids
+   *  the engine applied. */
   set(ids: ElementId[], mode?: SelectionMode): Promise<ElementId[]>;
   /** Each change, also when another document comes on screen (ADR 1117). */
   onDidChange(listener: (ids: ElementId[]) => void): Disposable;
@@ -2273,41 +2279,6 @@ export interface MediaStoreOptions {
   kind?: MediaKind;
 }
 
-// ------------------------------------------------------- nativeDocument
-//
-// The isolate-safe NATIVE-DOCUMENT door (ADR-021 / document-model direction):
-// capability-gated read access to the host document's CORE-OWNED native parts
-// (the `paged/core/` subtree — the native MODEL + COMPOSITION parts, which a
-// plugin can neither write nor namespace under `host.parts`) PLUS the ability
-// to LOAD a plugin-produced native/importable package as the active document.
-// It forwards to an EDITOR-INJECTED backend (exactly like `host.assets` /
-// `assetSource`), replacing the non-isolate `host.editor.client` escape hatch
-// for importers/exporters.
-//
-// Always present — when the host injects no backend, `readModel`/`readComposition`
-// answer `null`, `listParts` is `[]`, `open` REJECTS (the honest no-backend
-// door), and `supports("document.readNative@1")` /
-// `supports("document.openNative@1")` are false. Capability-gated: the reads
-// require `capabilities.document.readNative`; `open` requires
-// `capabilities.document.openNative`.
-export interface NativeDocumentSurface {
-  /** Read the core-owned native MODEL part (`paged/core/model/document.pgm`)
-   *  bytes, or null if the document carries no native model part. */
-  readModel(): Promise<Uint8Array | null>;
-  /** Read the core-owned COMPOSITION part (`paged/core/composition/document.pgd`)
-   *  bytes, or null if absent. */
-  readComposition(): Promise<Uint8Array | null>;
-  /** List the container's `paged/core/` native part paths (optionally under a
-   *  relative prefix). Empty when the host wires no backend. */
-  listParts(prefix?: string): Promise<string[]>;
-  /** Replace the active document by loading a native/importable package
-   *  (an importer plugin produces these bytes, e.g. from IDML). When the
-   *  active document has unsaved edits the host asks the user first (save,
-   *  don't save, cancel); when they keep it, nothing changes and the
-   *  promise rejects with an error named `AbortError`. */
-  open(bytes: Uint8Array): Promise<void>;
-}
-
 // ------------------------------------------------------------ documents
 //
 // D-26 — the capability-gated DOCUMENTS door: serialize the active document
@@ -2361,7 +2332,7 @@ export interface PdfExportHooks {
   signal?: AbortSignal;
 }
 
-export interface DocumentsSurface {
+export interface DocumentsSurface extends DocumentCopies {
   /** Export the ACTIVE document to PDF: the host's one export door over
    *  the engine's session (begin, one page per call, finish; the session
    *  is cancelled on a failure or an abort). `options` are the engine's

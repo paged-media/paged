@@ -28,7 +28,7 @@
 //! lands in, and left out where it would run or load something
 //! ([`crate::sanitize::refused_attribute`]).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use paged_fmt::json::js_number;
 use serde::Serialize;
@@ -54,6 +54,12 @@ pub struct Diagnostic {
     pub column: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub length: Option<usize>,
+    /// What was found and what it is about, for a host that says it in the
+    /// words of its own language. `message` is the English sentence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<&'static str>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub values: BTreeMap<&'static str, String>,
 }
 
 impl Diagnostic {
@@ -70,6 +76,21 @@ impl Diagnostic {
             line: None,
             column: None,
             length: None,
+            code: None,
+            values: BTreeMap::new(),
+        }
+    }
+
+    /// The same, named and with what it is about.
+    pub(crate) fn about<const N: usize>(
+        self,
+        code: &'static str,
+        values: [(&'static str, &str); N],
+    ) -> Diagnostic {
+        Diagnostic {
+            code: Some(code),
+            values: values.map(|(name, v)| (name, v.to_owned())).into(),
+            ..self
         }
     }
 

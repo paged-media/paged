@@ -110,6 +110,7 @@ export interface EditorHandleForHost {
     };
     /** Extensions ADR 348 — every content-selection change. */
     subscribeSelection?: (listener: () => void) => () => void;
+    setContentSelection?: (selection: null) => void;
   };
   /** Extensions ADR 348 — the document context the shell holds. */
   registries?: {
@@ -280,6 +281,10 @@ export function createEditorHostOptions(
       // set is not: subscribing through the current one reaches it.
       const off = getEditor()?.contentSelection.subscribeSelection?.(listener);
       return off ?? (() => {});
+    },
+    clear: () => {
+      const at = getEditor()?.contentSelection;
+      if (at?.contentSelectionRef.current) at.setContentSelection?.(null);
     },
   };
   // Extensions ADR 348: the shell's document context (the content type the

@@ -33,7 +33,10 @@ import {
   resolveProfile,
 } from "../packages/shell/src/profile/index.ts";
 
-import { PRESETS } from "../apps/canvas/src/profiles/presets.ts";
+import {
+  PAGED_FILE_PRESETS,
+  PRESETS,
+} from "../apps/canvas/src/profiles/presets.ts";
 import { BUILT_IN_TOOLS } from "../packages/tools/src/built-in-tools.ts";
 import { enumerateSurface } from "./surface/enumerate.mjs";
 
@@ -91,9 +94,16 @@ const hasPanel = (profile, id) =>
     profile.bundles.some((b) => id.startsWith(`${b}.`)));
 
 let presets = 0;
-for (const name of Object.keys(PRESETS)) {
+// A host that stores `.paged` files has other profiles behind some names.
+const every = [
+  ...Object.keys(PRESETS).map((name) => [name, name, PRESETS]),
+  ...Object.keys(PAGED_FILE_PRESETS)
+    .filter((name) => PAGED_FILE_PRESETS[name] !== PRESETS[name])
+    .map((name) => [`${name} (.paged)`, name, PAGED_FILE_PRESETS]),
+];
+for (const [name, id, from] of every) {
   presets++;
-  const { profile, problems } = resolveProfile({ extends: name }, PRESETS);
+  const { profile, problems } = resolveProfile({ extends: id }, from);
   for (const p of problems) failures.push(`${name}: ${p.path}: ${p.message}`);
 
   if (profile.bundles !== "all") {

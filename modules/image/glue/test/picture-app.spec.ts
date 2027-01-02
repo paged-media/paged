@@ -22,13 +22,20 @@
 
 import { describe, expect, it } from "bun:test";
 
-import type { BundleHost, ToolContribution } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  CommandContribution,
+  KeybindingContribution,
+  ToolContribution,
+} from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
+import { covers } from "@paged-media/test-kit";
 
 import manifest from "../manifest.json" with { type: "json" };
 import { markOwnPicture } from "../src/own-picture";
 import { wordsOf } from "../src/own-status";
 import { pageFollowsPicture } from "../src/page-follow";
+import { contributePictureApplication } from "../src/picture-app";
 import {
   contributeWhereItRuns,
   needsGpu,
@@ -87,6 +94,118 @@ describe("the tools of a picture editor", () => {
     ]);
     brush.dispose();
     expect(now.size).toBe(0);
+  });
+});
+
+describe("the keys of a picture editor", () => {
+  const DEFAULT_COLORS = "media.paged.image.command.defaultColors";
+
+  function setUp(active: boolean) {
+    const keys = new Map<string, string>();
+    const commands = new Map<string, CommandContribution>();
+    let resets = 0;
+    const kept = { dispose() {} };
+    contributePictureApplication({
+      host: {
+        supports: (f: string) => f === "contribute.keybinding.scope@1",
+        contribute: {
+          keybinding: (k: KeybindingContribution) => (
+            keys.set(k.key, k.command),
+            kept
+          ),
+        },
+      } as unknown as BundleHost,
+      session: { resetColors: () => void resets++ } as unknown as ImageSession,
+      active,
+      command: (c) => (commands.set(c.id, c), kept),
+    });
+    const offered = (id: string) =>
+      (commands.get(id)!.when as (shell: unknown) => boolean)({});
+    return { keys, commands, offered, resets: () => resets };
+  }
+
+  it("put the colors back to black and white with D", async () => {
+    covers("command:media.paged.image.command.defaultColors");
+    const { commands, keys, offered, resets } = setUp(true);
+    const command = commands.get(keys.get("d")!)!;
+    expect(command.id).toBe(DEFAULT_COLORS);
+    expect(offered(DEFAULT_COLORS)).toBe(true);
+    await command.handler({} as never);
+    expect(resets()).toBe(1);
+  });
+
+  it("are the ones its people know, Ctrl where there is no Cmd", () => {
+    covers(
+      "keybinding:cmd+a→media.paged.image.command.selectAll",
+      "keybinding:cmd+d→media.paged.image.command.deselect",
+      "keybinding:cmd+shift+i→media.paged.image.command.invertSelection",
+      "keybinding:cmd+alt+t→media.paged.image.command.freeTransform",
+      "keybinding:cmd+j→media.paged.image.command.layerViaCopy",
+      "keybinding:cmd+shift+j→media.paged.image.command.layerViaCut",
+      "keybinding:cmd+alt+shift+n→media.paged.image.command.addLayer",
+      "keybinding:cmd+e→media.paged.image.command.mergeDown",
+      "keybinding:cmd+shift+e→media.paged.image.command.mergeVisible",
+      "keybinding:cmd+alt+shift+e→media.paged.image.command.stampVisible",
+      "keybinding:cmd+alt+i→media.paged.image.command.imageSize",
+      "keybinding:cmd+alt+shift+s→media.paged.image.command.exportAs",
+      "keybinding:ctrl+a→media.paged.image.command.selectAll",
+      "keybinding:ctrl+d→media.paged.image.command.deselect",
+      "keybinding:ctrl+shift+i→media.paged.image.command.invertSelection",
+      "keybinding:ctrl+alt+t→media.paged.image.command.freeTransform",
+      "keybinding:ctrl+j→media.paged.image.command.layerViaCopy",
+      "keybinding:ctrl+shift+j→media.paged.image.command.layerViaCut",
+      "keybinding:ctrl+alt+shift+n→media.paged.image.command.addLayer",
+      "keybinding:ctrl+e→media.paged.image.command.mergeDown",
+      "keybinding:ctrl+shift+e→media.paged.image.command.mergeVisible",
+      "keybinding:ctrl+alt+shift+e→media.paged.image.command.stampVisible",
+      "keybinding:ctrl+alt+i→media.paged.image.command.imageSize",
+      "keybinding:ctrl+alt+shift+s→media.paged.image.command.exportAs",
+      "keybinding:shift+f6→media.paged.image.command.featherSelection",
+      "keybinding:alt+backspace→media.paged.image.command.fillForeground",
+      "keybinding:shift+f5→media.paged.image.command.contentAwareFill",
+      "keybinding:q→media.paged.image.command.quickMask",
+      "keybinding:d→media.paged.image.command.defaultColors",
+    );
+    const { keys } = setUp(true);
+    const verb = (id: string) => `media.paged.image.command.${id}`;
+    const withMod = {
+      a: "selectAll",
+      d: "deselect",
+      "shift+i": "invertSelection",
+      "alt+t": "freeTransform",
+      j: "layerViaCopy",
+      "shift+j": "layerViaCut",
+      "alt+shift+n": "addLayer",
+      e: "mergeDown",
+      "shift+e": "mergeVisible",
+      "alt+shift+e": "stampVisible",
+      "alt+i": "imageSize",
+      "alt+shift+s": "exportAs",
+    };
+    const plain = {
+      "shift+f6": "featherSelection",
+      "alt+backspace": "fillForeground",
+      "shift+f5": "contentAwareFill",
+      q: "quickMask",
+      d: "defaultColors",
+    };
+    expect(Object.fromEntries(keys)).toEqual(
+      Object.fromEntries([
+        ...Object.entries(withMod).flatMap(([key, id]) => [
+          [`cmd+${key}`, verb(id)],
+          [`ctrl+${key}`, verb(id)],
+        ]),
+        ...Object.entries(plain).map(([key, id]) => [key, verb(id)]),
+      ]),
+    );
+    for (const id of keys.values())
+      expect(manifest.contributes.commands).toContain(id);
+  });
+
+  it("are the page's in the page editor", () => {
+    const { keys, offered } = setUp(false);
+    expect(keys.size).toBe(0);
+    expect(offered(DEFAULT_COLORS)).toBe(false);
   });
 });
 

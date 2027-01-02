@@ -83,6 +83,8 @@ export interface CodeEditorProps {
   diagnostics?: readonly CodeEditorDiagnostic[];
   readOnly?: boolean;
   minHeight?: number;
+  fill?: boolean;
+  placeholder?: string;
   ariaLabel?: string;
 }
 
@@ -91,6 +93,14 @@ const PAD = 8;
 const GUTTER_W = 40; // line-number column
 const MARK_W = 14; // diagnostics dot column
 const LINE_PX = 18; // 12px × 1.5
+
+/** How the text lies in the area: how many rows each line takes, wrapped, and
+ *  how wide the area's scroll bar is. */
+interface Lay {
+  rows: readonly number[];
+  bar: number;
+}
+const UNWRAPPED: Lay = { rows: [], bar: 0 };
 
 /** The text offsets a diagnostic points at: its column span, else its
  *  line's text without the indentation. */
@@ -122,6 +132,10 @@ const HIGHLIGHT_CSS = `
 .pg-code-editor .code-selector { color: var(--pg-primary); }
 .pg-code-editor .code-prop { color: var(--status-info); }
 .pg-code-editor .code-value { color: var(--pg-fg); }
+.pg-code-editor textarea::placeholder {
+  color: var(--pg-muted-fg);
+  opacity: 1;
+}
 .pg-code-editor .code-squiggle {
   text-decoration: underline wavy var(--status-error);
   text-decoration-skip-ink: none;
@@ -154,12 +168,16 @@ export function CodeEditor({
   diagnostics = [],
   readOnly = false,
   minHeight = 96,
+  fill = false,
+  placeholder,
   ariaLabel,
 }: CodeEditorProps) {
   ensureCss();
   const strings = useStrings();
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const preRef = useRef<HTMLPreElement | null>(null);
+  const rulerRef = useRef<HTMLDivElement | null>(null);
+  const [lay, setLay] = useState(UNWRAPPED);
   const [scrollTop, setScrollTop] = useState(0);
   const id = useId();
 
@@ -179,6 +197,32 @@ export function CodeEditor({
     if (preRef.current) preRef.current.scrollTop = scrollTop;
   }, [scrollTop, value]);
 
+  // A long line wraps: its number stands beside its first row, and the
+  // highlighted text wraps where the text area does, its scroll bar left out.
+  useLayoutEffect(() => {
+    const ta = taRef.current;
+    const ruler = rulerRef.current;
+    if (!ta || !ruler) return;
+    const measure = () => {
+      const bar = ta.offsetWidth - ta.clientWidth;
+      ruler.style.right = `${bar}px`;
+      const rows = Array.from(ruler.children, (line) =>
+        Math.max(1, Math.round((line as HTMLElement).offsetHeight / LINE_PX)),
+      );
+      setLay((was) =>
+        was.bar === bar && was.rows.join() === rows.join()
+          ? was
+          : { rows, bar },
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const seen = new ResizeObserver(measure);
+    seen.observe(ta);
+    return () => seen.disconnect();
+  }, [value]);
+  const rowsOf = (line: number) => lay.rows[line] ?? 1;
+
   /** Focus the text at a diagnostic's place and bring it into view. */
   const reveal = (d: CodeEditorDiagnostic) => {
     const ta = taRef.current;
@@ -186,7 +230,10 @@ export function CodeEditor({
     const [start, end] = diagnosticRange(value, d);
     ta.focus();
     ta.setSelectionRange(start, end);
-    const top = Math.max(0, (d.line - 1) * LINE_PX - ta.clientHeight / 2);
+    const above = lines
+      .slice(0, d.line - 1)
+      .reduce((rows, _, i) => rows + rowsOf(i), 0);
+    const top = Math.max(0, above * LINE_PX - ta.clientHeight / 2);
     ta.scrollTop = top;
     setScrollTop(ta.scrollTop);
   };
@@ -271,7 +318,14 @@ export function CodeEditor({
     ) : null;
 
   return (
-    <div data-code-editor-root>
+    <div
+      data-code-editor-root
+      style={
+        fill
+          ? { display: "flex", flexDirection: "column", height: "100%" }
+          : undefined
+      }
+    >
       <div
         className="pg-code-editor"
         data-code-editor={language}
@@ -279,7 +333,13 @@ export function CodeEditor({
           position: "relative",
           display: "grid",
           gridTemplateColumns: `${MARK_W}px ${GUTTER_W}px 1fr`,
-          minHeight,
+          ...(fill
+            ? {
+                gridTemplateRows: "minmax(0, 1fr)",
+                flex: "1 1 0",
+                minHeight: 0,
+              }
+            : { minHeight }),
           font: FONT,
           color: "var(--pg-fg)",
           background: "var(--pg-bg)",
@@ -307,15 +367,15 @@ export function CodeEditor({
                   data-code-mark={d ? d.severity : undefined}
                   title={d ? `${d.severity}: ${d.message}` : undefined}
                   style={{
-                    height: "1.5em",
+                    height: LINE_PX * rowsOf(i),
                     display: "flex",
-                    alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
                   {d && (
                     <span
                       style={{
+                        marginTop: (LINE_PX - 7) / 2,
                         width: 7,
                         height: 7,
                         borderRadius: radius.full,
@@ -348,7 +408,7 @@ export function CodeEditor({
         >
           <div style={{ transform: `translateY(${-scrollTop}px)` }}>
             {Array.from({ length: lineCount }, (_, i) => (
-              <div key={i} style={{ height: "1.5em" }}>
+              <div key={i} style={{ height: LINE_PX * rowsOf(i) }}>
                 {i + 1}
               </div>
             ))}
@@ -364,7 +424,7 @@ export function CodeEditor({
             style={{
               ...codeStyle,
               position: "absolute",
-              inset: 0,
+              inset: `0 ${lay.bar}px 0 0`,
               overflow: "hidden",
               color: "var(--pg-fg)",
               pointerEvents: "none",
@@ -380,6 +440,22 @@ export function CodeEditor({
               ),
             }}
           />
+          <div
+            ref={rulerRef}
+            aria-hidden
+            style={{
+              ...codeStyle,
+              position: "absolute",
+              inset: "0 0 auto 0",
+              height: 0,
+              overflow: "hidden",
+              visibility: "hidden",
+            }}
+          >
+            {lines.map((line, i) => (
+              <div key={i}>{line || "\u200b"}</div>
+            ))}
+          </div>
           <textarea
             ref={taRef}
             id={id}
@@ -387,6 +463,7 @@ export function CodeEditor({
             spellCheck={false}
             readOnly={readOnly}
             aria-label={ariaLabel}
+            placeholder={placeholder}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
@@ -395,8 +472,8 @@ export function CodeEditor({
               position: "relative",
               width: "100%",
               height: "100%",
-              minHeight,
-              resize: "vertical",
+              minHeight: fill ? 0 : minHeight,
+              resize: fill ? "none" : "vertical",
               border: "none",
               outline: "none",
               background: "transparent",

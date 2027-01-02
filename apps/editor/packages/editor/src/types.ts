@@ -336,7 +336,9 @@ export interface EditorConfig {
    * Whose files the host keeps, where the profile is an application with
    * files of its own (Sheet: a workbook). `paged`, the default: `load` and
    * `save` carry a `.paged`. `application`: they carry the application's own
-   * file (`.xlsx`), whose format `save` names.
+   * file (`.xlsx`), whose format `save` names. `solo:sheet` is a worksheet
+   * with `application`; with `paged` it is a page that holds the workbook's
+   * table.
    */
   files?: "paged" | "application";
   /** What the host decides: save, submit, close, back, restart. */

@@ -54,6 +54,14 @@
   padding-inline: 12px;
   border-inline-start: 1px solid var(--chrome-divider);
 }
+/* A bar without a target starts with its first group. */
+.pg-bar-start:empty {
+  display: none;
+}
+.pg-bar-start:empty + .pg-bar-group {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
 .pg-bar-end {
   display: inline-flex;
   flex-shrink: 0;

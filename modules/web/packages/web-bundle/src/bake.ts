@@ -72,6 +72,7 @@ import {
   resourceDiagnostics,
 } from "./engine-inputs";
 import { renderFrame, type WebEngine } from "./engine-loader";
+import { inWords } from "./finding-words";
 import { editorHost, hostHere, onScreen } from "./open-document";
 import { describeRefusal, loadWebSource } from "./source-part";
 
@@ -561,7 +562,7 @@ async function renderFlows(
   const doc = engineDocument(source, bound);
   const diagnostics: WebDiagnostic[] = [
     ...doc.diagnostics,
-    ...namedFlowDiagnostics(doc.css),
+    ...namedFlowDiagnostics(doc.css).map(inWords),
     ...(await prepareEngineInputs(here, engine, doc.html, every[0].id)),
   ];
 
