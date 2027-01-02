@@ -31,6 +31,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use bytes::Bytes;
+use paged_compose::sweep::Sweep;
 use paged_compose::{
     emit_glyph_slice, Color, DashPattern, DecodedImage, DisplayCommand, DisplayList, FontRef,
     GlyphOutliner, LineCap, Paint, PathData, PathSegment, Rect, Stroke, Transform, TtfOutliner,
@@ -45,7 +46,7 @@ use crate::pipeline::font_id;
 use crate::AssetResolver;
 
 /// How many frames a shaped text stays after the last one that used it.
-const KEEP_FRAMES: u32 = 120;
+const KEEP_FRAMES: u32 = 10;
 
 /// What a painted frame could not show as the scene asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -108,7 +109,10 @@ type FaceSize = (u32, u32);
 /// Paints view scenes, keeping what consecutive frames share.
 #[derive(Default)]
 pub struct ViewPainter {
-    shaped: HashMap<FaceSize, HashMap<Box<str>, Kept>>,
+    shaped: HashMap<FaceSize, HashMap<Rc<str>, Kept>>,
+    sweep: Sweep<(FaceSize, Rc<str>)>,
+    /// How many texts were asked for since the last sweep.
+    used: usize,
     frame: u32,
     /// How many texts it has shaped: the next one's id.
     count: u64,
@@ -254,20 +258,30 @@ impl ViewPainter {
     }
 
     fn drop_unused(&mut self) {
-        // Once per period: a sweep walks every text the painter keeps.
-        if !self.frame.is_multiple_of(KEEP_FRAMES) {
-            return;
-        }
         let now = self.frame;
-        self.shaped.retain(|_, texts| {
-            texts.retain(|_, kept| now.wrapping_sub(kept.frame) < KEEP_FRAMES);
-            !texts.is_empty()
+        let used = std::mem::take(&mut self.used);
+        self.sweep.turn(used, |(face, text)| {
+            let Some(texts) = self.shaped.get_mut(face) else {
+                return false;
+            };
+            let keep = texts
+                .get(text)
+                .is_some_and(|kept| now.wrapping_sub(kept.frame) < KEEP_FRAMES);
+            if !keep {
+                texts.remove(text);
+                if texts.is_empty() {
+                    self.shaped.remove(face);
+                }
+            }
+            keep
         });
     }
 
     fn shape(&mut self, face: &Face<'_>, size: f32, text: &str) -> Rc<Shaped> {
         let frame = self.frame;
-        let texts = self.shaped.entry((face.id, size.to_bits())).or_default();
+        self.used += 1;
+        let face_size = (face.id, size.to_bits());
+        let texts = self.shaped.entry(face_size).or_default();
         if let Some(kept) = texts.get_mut(text) {
             kept.frame = frame;
             return kept.shaped.clone();
@@ -306,8 +320,10 @@ impl ViewPainter {
             outline: OnceCell::new(),
         });
         self.count += 1;
+        let text: Rc<str> = text.into();
+        self.sweep.added((face_size, text.clone()));
         texts.insert(
-            text.into(),
+            text,
             Kept {
                 shaped: shaped.clone(),
                 frame,

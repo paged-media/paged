@@ -43,7 +43,6 @@
     "engine/core/crates/paged-compose/src/display_list.rs": 2439,
     "modules/web/packages/web-render/src/lower.rs": 2420,
     "engine/core/crates/paged-psd/src/effects.rs": 2417,
-    "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx": 2408,
     "engine/core/crates/paged-canvas-wasm/src/dispatch.rs": 2345,
     "engine/core/crates/paged-renderer/src/pipeline/text_frame.rs": 2301,
     "engine/core/crates/paged-renderer/src/pipeline/anchored.rs": 2288,

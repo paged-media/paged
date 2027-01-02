@@ -34,13 +34,10 @@ import {
   rowHeadingWidthPt,
   type GridScene,
 } from "../../sheet-host-model/src";
-import {
-  FOOTER_PT,
-  makeSheetFrameSurface,
-  stepZoom,
-  type FrameSurfaceSession,
-  withSwatchColors,
-} from "../src/surface/sheet-frame-surface";
+import { FOOTER_PT, stepZoom } from "../src/surface/full-screen-sheet";
+import { makeSheetFrameSurface } from "../src/surface/sheet-frame-surface";
+import type { FrameSurfaceSession } from "../src/surface/surface-link";
+import { withSwatchColors } from "../src/surface/document-faces";
 import { dataToolsStub } from "./data-tools-stub";
 import { previewOf, type PublicationPreview } from "../src/publication-preview";
 

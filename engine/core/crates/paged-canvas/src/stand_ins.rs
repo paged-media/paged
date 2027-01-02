@@ -21,7 +21,7 @@
 
 use paged_renderer::stand_in::stand_in;
 
-use crate::model::{CanvasModel, FontEntry};
+use crate::model::FontEntry;
 
 /// One face of a stand-in family; `style` `None` is its regular.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,17 +59,6 @@ pub fn wanted<'a>(
     out.sort();
     out.dedup();
     out
-}
-
-impl CanvasModel {
-    /// The stand-in faces this document's text would be set in.
-    pub fn stand_ins_wanted(&self) -> Vec<StandInFace> {
-        let asked = self.font_table.keys().iter();
-        wanted(
-            asked.map(|(family, style)| (family.as_str(), style.as_deref())),
-            &self.font_registry,
-        )
-    }
 }
 
 #[cfg(test)]
