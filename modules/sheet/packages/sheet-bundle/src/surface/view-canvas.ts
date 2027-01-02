@@ -107,6 +107,7 @@ export function useViewCanvas(
   const surface = useRef<ViewSurface | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const shown = useRef<CanvasSize | null>(null);
+  const hadGpu = useRef(false);
   const measured = size !== null;
 
   // One canvas for each attempt: what was given to the engine once cannot be
@@ -143,7 +144,10 @@ export function useViewCanvas(
     );
     surface.current = opened;
     void opened.opened.then((how) => {
-      if (live) setState(how);
+      if (!live) return;
+      // A GPU that was there and is not given again is lost, not missing.
+      if (how === "ready") hadGpu.current = true;
+      setState(how === "unsupported" && hadGpu.current ? "lost" : how);
     });
     return () => {
       live = false;

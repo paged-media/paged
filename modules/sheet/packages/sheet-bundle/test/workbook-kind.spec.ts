@@ -28,7 +28,7 @@ import { describe, expect, it } from "bun:test";
 
 import type { DocumentFile } from "@paged-media/plugin-api";
 
-import type { FormatLosses } from "../src/engine-files";
+import { defaultCsvOptions, type FormatLosses } from "../src/engine-files";
 import { createWorkbookSession, type WorkbookSession } from "../src/session";
 import { workbookKind } from "../src/workbook-kind";
 import { fakeBundleHost } from "./fake-host";
@@ -216,6 +216,15 @@ describe.skipIf(!built)(
       await expect(kind.open(file("Broken.xlsx", "no"))).rejects.toThrow();
       expect((await kind.serialize("xlsx")).bytes).toEqual(xlsx);
       expect(session.state().fileName).toBe("Three.xlsx");
+      // Saved under another name, it is that file's: no edit.
+      expect(session.editCell(0, 4, 0, '=CELL("filename")')).toBe(true);
+      const before = kind.revision!();
+      kind.savedAs!("Four.xlsx");
+      expect(kind.revision!()).toBe(before);
+      expect(textOf((await kind.serialize("csv")).bytes)).toContain(
+        "[Four.xlsx]",
+      );
+      expect(session.exportCsv(defaultCsvOptions())?.fileName).toBe("Four.csv");
       await kind.close!();
       expect(session.state().engine).toBeNull();
       await expect(kind.serialize("xlsx")).rejects.toThrow("no workbook");

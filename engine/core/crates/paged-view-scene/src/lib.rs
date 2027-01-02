@@ -30,6 +30,7 @@
 //! from the surface's top-left corner, x right, y down; the presenter scales
 //! them (zoom and device pixels). Colours are 8-bit sRGB with straight alpha.
 
+mod place;
 mod wire;
 
 pub use wire::ViewSceneError;
@@ -136,6 +137,8 @@ pub enum VAlign {
     Middle,
     #[default]
     Bottom,
+    /// The first line stands on the box's top edge: its letters are above it.
+    Baseline,
 }
 
 /// What a line wider than its box does.
@@ -234,6 +237,37 @@ pub struct Pattern {
     pub color: Rgba,
 }
 
+/// A picture in a box.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewPicture {
+    /// What the surface was given it under.
+    pub key: String,
+    pub dest: ViewRect,
+    /// The part of it that fills `dest`, as fractions of its width and
+    /// height; all of it without.
+    pub src: Option<ViewRect>,
+    /// It keeps its proportions, in the middle of `dest`.
+    pub contain: bool,
+    /// 0 to 1.
+    pub opacity: f32,
+    /// The engine's filter stack for it, as JSON; none when empty.
+    pub filters: String,
+}
+
+impl ViewPicture {
+    /// The picture as it is, all of it stretched over `dest`.
+    pub fn new(key: impl Into<String>, dest: ViewRect) -> Self {
+        Self {
+            key: key.into(),
+            dest,
+            src: None,
+            contain: false,
+            opacity: 1.0,
+            filters: String::new(),
+        }
+    }
+}
+
 /// One drawable, in paint order.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ViewItem {
@@ -248,13 +282,7 @@ pub enum ViewItem {
     FillPattern(Vec<PathSeg>, Pattern),
     Stroke(Vec<PathSeg>, StrokeStyle),
     Text(TextBox),
-    /// A picture the surface was given under `key`, drawn into `dest`;
-    /// `src` is the part of it that shows, in its own pixels.
-    Image {
-        key: String,
-        dest: ViewRect,
-        src: Option<ViewRect>,
-    },
+    Image(ViewPicture),
 }
 
 /// One frame of a surface.

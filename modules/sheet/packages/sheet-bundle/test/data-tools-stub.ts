@@ -34,6 +34,7 @@ export function dataToolsStub(over: Partial<Stubbed> = {}): Stubbed {
     filterValues: () => null,
     applyFilter: () => fail,
     toggleAutofilter: () => fail,
+    isFiltered: () => false,
     sortFilterColumn: () => fail,
     sortDialogInfo: () => null,
     sortWith: () => fail,

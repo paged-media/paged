@@ -94,13 +94,7 @@ export const SHEET_APPLICATION: EditorProfile = {
     return t(M.blurb);
   },
   bundles: ["media.paged.sheet"],
-  panels: [
-    "paged.history",
-    "paged.problems",
-    "paged.keyboard-shortcuts",
-    "paged.swatches",
-    "paged.character",
-  ],
+  panels: ["paged.history", "paged.problems", "paged.keyboard-shortcuts"],
   modes: [
     {
       id: "design",
@@ -136,6 +130,11 @@ export const SHEET_APPLICATION: EditorProfile = {
     // Place puts a picture on a page; its key, Ctrl+D, is Fill down.
     "command:paged.insert.placeImage": false,
     "command:paged.tool.*": false,
+    // How a page is shown.
+    "command:paged.view.toggleScreenPreview": false,
+    "command:paged.view.outline": false,
+    "command:paged.view.overprintPreview": false,
+    "command:paged.view.pixelPreview": false,
   },
   storageScope: ".solo.media.paged.sheet.workbook",
   application: {
@@ -218,7 +217,6 @@ export const SHEET_APPLICATION: EditorProfile = {
           panel("media.paged.sheet.panel.properties"),
           panel("media.paged.sheet.panel.workbook"),
         ],
-        [panel("paged.character"), panel("paged.swatches")],
         [panel("paged.history")],
       ),
       HELP_MENU,

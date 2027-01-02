@@ -320,8 +320,8 @@ export type {
   PluginMetadataEnvelope,
   ObjectTypeBaker,
   BakeContext,
-  MenuContribution,
 } from "./host.js";
+export type { MenuContribution } from "./host-menu.js";
 export type {
   DataAssetColumn,
   DataAssetColumnDef,

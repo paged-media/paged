@@ -110,6 +110,20 @@ describe("Structured properties", () => {
     expect(rows(h)[1]!.getAttribute("data-list-item-key")).toBe(tweakKey);
   });
 
+  test("a long list shows its beginning, and more when asked", async () => {
+    covers("panel:paged.properties");
+    const h = await mountPanel(Field, { scene: shapesScene });
+    await stack(h, h.scene.rect, Array<unknown>(120).fill(tweak));
+    await h.select([h.scene.rect]);
+    const more = () => h.root.querySelector("[data-list-more]");
+    expect(rows(h)).toHaveLength(50);
+    expect(more()!.textContent).toBe("Show more (70 not shown)");
+    await h.click(more()!);
+    await h.click(more()!);
+    expect(rows(h)).toHaveLength(120);
+    expect(more()).toBeNull();
+  });
+
   test("over two objects, each member of an item says whether they agree", async () => {
     covers("panel:paged.properties");
     const h = await mountPanel(Field, { scene: shapesScene });

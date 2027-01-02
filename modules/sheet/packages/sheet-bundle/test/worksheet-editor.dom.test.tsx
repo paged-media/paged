@@ -29,6 +29,7 @@ import {
 } from "@testing-library/react";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
+import { covers } from "@paged-media/test-kit";
 
 import type { GridScene } from "../../sheet-host-model/src";
 import type { WorkbookSession } from "../src/session";
@@ -121,7 +122,10 @@ function fakeSession(over: Partial<WorkbookSession> = {}) {
     pasteSpecialOpen: () => false,
     styleAtTarget: () => null,
     grabAt: () => null,
-    saveXlsx: () => new Uint8Array([7]),
+    saveWorkbook: () => ({
+      bytes: new Uint8Array([7]),
+      fileName: "Costs.xlsx",
+    }),
     selectCell: (row: number, col: number) => went.push(`select ${row},${col}`),
     extendSelection: () => {},
     setFrameSheet: (id: number) => ((shown.sheet = id), changed(), true),
@@ -205,6 +209,7 @@ const cell = () => screen.getByTestId("sheet-cell-editor");
 
 describe("the worksheet's screen", () => {
   test("hands the engine frames of the display's own pixels", async () => {
+    covers("panel:media.paged.sheet.panel.worksheet");
     const { surfaces, ui } = await open();
     expect(state()).toBe("ready");
     expect(surfaces).toHaveLength(1);
@@ -239,7 +244,7 @@ describe("the worksheet's screen", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save a copy…" }));
     });
     expect(saved).toEqual([
-      { suggestedName: "Recovered workbook.xlsx", bytes: new Uint8Array([7]) },
+      { suggestedName: "Costs.xlsx", bytes: new Uint8Array([7]) },
     ]);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));

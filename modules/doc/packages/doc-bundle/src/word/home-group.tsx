@@ -30,7 +30,13 @@
 // of running past its end.
 
 import type { ControlBarGroupProps } from "@paged-media/plugin-api";
-import { keepFieldKeys, FieldSelect } from "@paged-media/panel-kit";
+import {
+  AlignGlyph,
+  BarJoined,
+  BarToggle,
+  keepFieldKeys,
+  FieldSelect,
+} from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
 import { useEffect, useRef } from "react";
@@ -251,7 +257,7 @@ export function makeHomeGroups(
     const fontStyle = f.characterFontStyle as Read<string>;
     return (
       <span data-word-home="emphasis" style={row}>
-        <Joined label={strings.t(WORD.emphasis)}>
+        <BarJoined label={strings.t(WORD.emphasis)}>
           <Toggle
             id="bold"
             label={strings.t(WORD.bold)}
@@ -288,7 +294,7 @@ export function makeHomeGroups(
           >
             <s>S</s>
           </Toggle>
-        </Joined>
+        </BarJoined>
       </span>
     );
   }
@@ -298,7 +304,7 @@ export function makeHomeGroups(
     const list = f.paragraphListType as Read<string>;
     return (
       <span data-word-home="lists" style={row}>
-        <Joined label={strings.t(WORD.lists)}>
+        <BarJoined label={strings.t(WORD.lists)}>
           <Toggle
             id="bullets"
             label={strings.t(WORD.bullets)}
@@ -317,7 +323,7 @@ export function makeHomeGroups(
           >
             <span>1≡</span>
           </Toggle>
-        </Joined>
+        </BarJoined>
         <FieldSelect
           data-word-multilevel
           aria-label={strings.t(WORD.multilevelList)}
@@ -343,7 +349,7 @@ export function makeHomeGroups(
             {strings.t(WORD.continueNumbering)}
           </option>
         </FieldSelect>
-        <Joined label={strings.t(WORD.indents)}>
+        <BarJoined label={strings.t(WORD.indents)}>
           <Toggle
             id="decreaseIndent"
             label={strings.t(WORD.decreaseIndent)}
@@ -362,7 +368,7 @@ export function makeHomeGroups(
           >
             <span>⇥</span>
           </Toggle>
-        </Joined>
+        </BarJoined>
       </span>
     );
   }
@@ -374,7 +380,7 @@ export function makeHomeGroups(
     const spacing = lineSpacingOf(f.characterLeading as Read<number>, size);
     return (
       <span data-word-home="paragraph" style={row}>
-        <Joined label={strings.t(WORD.alignment)}>
+        <BarJoined label={strings.t(WORD.alignment)}>
           <Toggle
             id="alignLeft"
             label={strings.t(WORD.alignLeft)}
@@ -382,7 +388,7 @@ export function makeHomeGroups(
             off={off}
             run={actions.run}
           >
-            <AlignGlyph lines={["100%", "60%", "85%"]} justify="flex-start" />
+            <AlignGlyph justify="flex-start" />
           </Toggle>
           <Toggle
             id="alignCenter"
@@ -391,7 +397,7 @@ export function makeHomeGroups(
             off={off}
             run={actions.run}
           >
-            <AlignGlyph lines={["100%", "60%", "85%"]} justify="center" />
+            <AlignGlyph justify="center" />
           </Toggle>
           <Toggle
             id="alignRight"
@@ -400,7 +406,7 @@ export function makeHomeGroups(
             off={off}
             run={actions.run}
           >
-            <AlignGlyph lines={["100%", "60%", "85%"]} justify="flex-end" />
+            <AlignGlyph justify="flex-end" />
           </Toggle>
           <Toggle
             id="justify"
@@ -411,7 +417,7 @@ export function makeHomeGroups(
           >
             <AlignGlyph lines={["100%", "100%", "60%"]} justify="flex-start" />
           </Toggle>
-        </Joined>
+        </BarJoined>
         <FieldSelect
           data-word-spacing
           aria-label={strings.t(WORD.lineSpacing)}
@@ -533,7 +539,7 @@ export function makeHomeGroups(
     const { strings, f, off } = useFormat(store);
     return (
       <span data-word-home="character" style={row}>
-        <Joined label={strings.t(WORD.character)}>
+        <BarJoined label={strings.t(WORD.character)}>
           <Toggle
             id="doubleUnderline"
             label={strings.t(WORD.doubleUnderline)}
@@ -574,7 +580,7 @@ export function makeHomeGroups(
           >
             <span style={{ textDecoration: "underline dotted" }}>ab</span>
           </Toggle>
-        </Joined>
+        </BarJoined>
       </span>
     );
   }
@@ -683,87 +689,28 @@ export function makeHomeGroups(
   ];
 }
 
-/** Buttons of one choice or one kind, in one outline. */
-function Joined({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <span role="group" aria-label={label} style={joined}>
-      {children}
-    </span>
-  );
-}
-
+/** A button of a strip, which runs its command. */
 function Toggle({
   id,
-  label,
-  on,
   off,
   run,
-  alone = false,
-  children,
+  ...rest
 }: {
   id: WordCommandName;
   label: string;
   on: boolean;
   off: boolean;
   run: (name: WordCommandName) => void;
-  /** In an outline of its own, not one of a joined few. */
   alone?: boolean;
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <BarToggle
+      {...rest}
       data-word-button={id}
-      aria-label={label}
-      title={label}
-      aria-pressed={on}
-      disabled={off}
-      // Keep the caret: a mouse-down on a button would take focus from the
-      // text input, and the selection with it.
-      onMouseDown={(e) => e.preventDefault()}
+      off={off}
       onClick={() => run(id)}
-      style={{
-        ...button,
-        ...(alone ? outlined : {}),
-        background: on ? "var(--pg-selected-ref)" : "var(--pg-field)",
-        color: off
-          ? "var(--pg-text-secondary)"
-          : on
-            ? "var(--pg-selected-ref-fg)"
-            : "var(--pg-text-primary)",
-        opacity: off ? 0.6 : 1,
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-function AlignGlyph({
-  lines,
-  justify,
-}: {
-  lines: readonly string[];
-  justify: CSSProperties["alignItems"];
-}) {
-  return (
-    <span
-      aria-hidden
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: justify,
-        gap: 2,
-        width: 14,
-      }}
-    >
-      {lines.map((w, i) => (
-        <span
-          key={i}
-          style={{ height: 1.5, width: w, background: "currentColor" }}
-        />
-      ))}
-    </span>
+    />
   );
 }
 
@@ -772,34 +719,4 @@ const row: CSSProperties = {
   alignItems: "center",
   gap: 6,
   flexShrink: 0,
-};
-
-const joined: CSSProperties = {
-  display: "inline-flex",
-  flexShrink: 0,
-  // The gaps show the outline between the buttons.
-  gap: 1,
-  overflow: "hidden",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field-outline)",
-};
-
-const button: CSSProperties = {
-  width: "var(--bar-control-h, 32px)",
-  height: "calc(var(--bar-control-h, 32px) - 2px)",
-  border: "none",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  cursor: "pointer",
-  fontFamily: "var(--font-sans)",
-  fontSize: "var(--dock-text, 14px)",
-  flexShrink: 0,
-};
-
-const outlined: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
 };

@@ -219,6 +219,38 @@ describe("an application's shell", () => {
     expect(app.book.text).toBe("");
   });
 
+  test("the undo keys reach the document wherever the focus is, but for a field's text and a dialog", async () => {
+    const app = await mountApplication();
+    await app.arrive();
+    const ran: string[] = [];
+    await act(async () => {
+      for (const step of ["undo", "redo"])
+        app.registries.commands.register({
+          id: `paged.editor.${step}`,
+          title: step,
+          handler: () => void ran.push(step),
+        });
+    });
+    const page = app.q("[data-book-page]")!;
+    page.insertAdjacentHTML(
+      "beforeend",
+      `<button>tab</button><input><span role="dialog"><button>ok</button></span>`,
+    );
+    const press = (at: string, init: KeyboardEventInit) =>
+      fireEvent.keyDown(page.querySelector(at)!, { key: "z", ...init });
+    press("button", { metaKey: true });
+    press("button", { metaKey: true, shiftKey: true });
+    press("button", { ctrlKey: true });
+    press("button", { key: "y", ctrlKey: true });
+    expect(ran).toEqual(["undo", "redo", "undo", "redo"]);
+    press("input", { metaKey: true });
+    press("[role=dialog] button", { metaKey: true });
+    expect(ran).toHaveLength(4);
+    await act(async () => void (await closeDocument(app.editor())));
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    expect(ran).toHaveLength(4);
+  });
+
   test("its Export button runs its own exports", async () => {
     const app = await mountApplication({
       spec: { exports: ["test.csv", "test.print"] },

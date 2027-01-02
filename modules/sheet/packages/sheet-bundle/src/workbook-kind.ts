@@ -206,6 +206,8 @@ export function workbookKind(
       return { bytes: saved.bytes, losses };
     },
 
+    savedAs: (name) => session().nameWorkbook(name),
+
     async close() {
       opened = null;
       session().closeWorkbook();

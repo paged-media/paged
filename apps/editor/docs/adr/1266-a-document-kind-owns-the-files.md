@@ -22,6 +22,8 @@ around it.
      reject when it could not be read, leaving the open one as it was;
    - `finishEdit()`: put the edit in progress into the document, or say why it cannot be;
    - `serialize(format)`: the bytes and the `losses`, what this format cannot hold;
+   - `savedAs(name)`: a first save or Save as… gave the document this file, so that what names it by
+     its file (an export, a field) follows;
    - `revision` and `onDidChange`: a number that grows with every change, undone ones too;
    - `undo`, `redo` and `history()` (what each would take back or bring back), where the kind keeps
      its own history.

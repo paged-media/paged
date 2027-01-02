@@ -89,11 +89,72 @@ export class Worksheet {
       .locator('nav[aria-label="Main menu"]')
       .getByRole("menuitem", { name: top, exact: true })
       .click();
+    await this.choose(item);
+  }
+
+  /** Where a cell is on the screen; it becomes the active one. */
+  async box(a1: string) {
+    await this.goTo(a1);
+    // The field stands where the cell is once the sheet has been drawn.
+    const at = async () => JSON.stringify(await this.field().boundingBox());
+    let box = "";
+    await expect
+      .poll(async () => box === (box = await at()), { intervals: [120] })
+      .toBe(true);
+    return JSON.parse(box) as { x: number; y: number };
+  }
+
+  /** Right-click the heading of a cell's column or row, and choose. */
+  async headingMenu(
+    of: "column" | "row",
+    a1: string,
+    item: string | RegExp,
+  ): Promise<void> {
+    const cell = await this.box(a1);
+    const area = (await this.page
+      .getByTestId("sheet-worksheet-area")
+      .boundingBox())!;
+    await this.page.mouse.click(
+      of === "column" ? cell.x + 12 : area.x + 12,
+      of === "column" ? area.y + 8 : cell.y + 6,
+      { button: "right" },
+    );
+    await this.choose(item);
+  }
+
+  /** Right-click a tab, and choose. */
+  async tabMenu(name: string, item: string | RegExp): Promise<void> {
+    await this.tab(name).click({ button: "right" });
+    await this.choose(item);
+  }
+
+  /** A command of a menu in the menu bar's menu. */
+  async submenu(
+    top: string,
+    under: string,
+    item: string | RegExp,
+  ): Promise<void> {
+    await this.page
+      .locator('nav[aria-label="Main menu"]')
+      .getByRole("menuitem", { name: top, exact: true })
+      .click();
+    await this.page.getByRole("menuitem", { name: under }).click();
+    await this.choose(item);
+  }
+
+  /** The entry of the open menu. */
+  async choose(item: string | RegExp): Promise<void> {
     await this.page
       .getByRole("menu")
       .getByRole("menuitem", { name: item })
       .first()
       .click();
+    await expect(this.page.getByRole("menu")).toHaveCount(0);
+  }
+
+  /** The sheets' names, in the order of their tabs. */
+  names(): Promise<string[]> {
+    return this.page.getByTestId("sheet-tab").allInnerTexts();
   }
 
   chord(key: string): Promise<void> {

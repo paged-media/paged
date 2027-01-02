@@ -156,6 +156,15 @@ function WorksheetView({
   const { renaming } = useWorksheetUi(ui);
   const shows = canvas.state === "opening" || canvas.state === "ready";
 
+  useEffect(
+    () =>
+      ui.cells(() => {
+        if (ui.shown().renaming === null)
+          editors.get(link)?.focus({ preventScroll: true });
+      }),
+    [ui, link],
+  );
+
   // A display that is back hands the keys back.
   const gone = useRef(false);
   useEffect(() => {
@@ -193,7 +202,8 @@ function WorksheetView({
           flex: 1,
           minHeight: 0,
           position: "relative",
-          overflow: "hidden",
+          // Not even a field at its edge scrolls it.
+          overflow: "clip",
           // The paper's white, as the cells are, in every theme.
           background: "#ffffff",
         }}
@@ -492,11 +502,11 @@ function NoDisplay({
             type="button"
             className="pg-outline-button"
             onClick={() => {
-              const bytes = session.saveXlsx();
-              if (bytes)
+              const copy = session.saveWorkbook();
+              if (copy)
                 void host.shell.saveFile({
-                  suggestedName: t(WORKSHEET.copyName),
-                  bytes,
+                  suggestedName: copy.fileName,
+                  bytes: copy.bytes,
                 });
             }}
           >

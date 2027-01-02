@@ -733,8 +733,9 @@ mod wasm {
         /// registry. Returns a plain JS object
         /// `{ advance, ascender, descender }` (all in POINTS;
         /// `descender` is negative per the OpenType convention) or
-        /// `null` when no document is loaded / the family resolves to no
-        /// face (and no default font is registered). `style` is IDML's
+        /// `null` when the family resolves to no face (and no default font
+        /// is registered). With no document loaded the session's faces
+        /// measure, as `presentView` sets them. `style` is IDML's
         /// `FontStyle` ("Bold", "Italic", …) or omitted. A READ — no
         /// protocol / wire change, no mutation, no undo-log touch. The
         /// face resolution uses the renderer's styled → bare-family →
@@ -748,10 +749,15 @@ mod wasm {
             text: &str,
             size_pt: f32,
         ) -> JsValue {
-            let Some(model) = self.core.model.as_ref() else {
-                return JsValue::NULL;
+            let style = style.as_deref();
+            let metrics = match self.core.model.as_ref() {
+                Some(model) => model.measure_text(family, style, text, size_pt),
+                None => {
+                    let fonts = self.core.view_fonts();
+                    paged_canvas::measure_without_document(fonts, family, style, text, size_pt)
+                }
             };
-            let Some(metrics) = model.measure_text(family, style.as_deref(), text, size_pt) else {
+            let Some(metrics) = metrics else {
                 return JsValue::NULL;
             };
             let obj = js_sys::Object::new();
@@ -1035,10 +1041,7 @@ mod wasm {
             let Some(presenter) = presenter.as_mut().filter(|p| p.lost_reason().is_none()) else {
                 return Ok(false);
             };
-            let fonts = match self.core.scene_font_registry.as_slice() {
-                [] => &self.core.font_registry,
-                _ => &self.core.scene_font_registry,
-            };
+            let fonts = self.core.view_fonts();
             let frame = self
                 .view
                 .frame(scene, fonts)
@@ -1058,6 +1061,32 @@ mod wasm {
                     Ok(false)
                 }
             }
+        }
+
+        /// Give the view surface a picture, as its file has it, under the key
+        /// its scenes name it with. Returns `false` when the engine cannot
+        /// read it; it is then not asked for again. It is kept until it is
+        /// forgotten or the surface is closed.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = setViewPicture)]
+        pub fn set_view_picture(&mut self, key: &str, bytes: &[u8]) -> bool {
+            self.view.set_picture(key, bytes)
+        }
+
+        /// Let one picture of the view surface go, or all of them without a
+        /// key.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = forgetViewPicture)]
+        pub fn forget_view_picture(&mut self, key: Option<String>) {
+            self.view.forget_picture(key.as_deref());
+        }
+
+        /// The keys of the pictures the last `presentView` shows and was never
+        /// given.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = viewPicturesWanted)]
+        pub fn view_pictures_wanted(&self) -> Vec<String> {
+            self.view.pictures_wanted().to_vec()
         }
 
         /// [`Self::gpu_lost_reason`] of the view surface.

@@ -608,6 +608,9 @@ export interface WorkbookSession
   /** Let what the pages show of a workbook the document had before (`items`,
    *  or all of it) show this one (sheet ADR 543). One undo step. */
   relinkPlacements(items?: readonly string[]): Promise<Relinked>;
+  /** The workbook is the file `name` now: `CELL("filename")` and the exports
+   *  say so. No edit. */
+  nameWorkbook(name: string): void;
   /** Let the workbook go; none is open after it. */
   closeWorkbook(): void;
   /** Replace the workbook with a new blank one (one sheet, "Book1"). */

@@ -71,7 +71,7 @@ pub use grow::DEFAULT_MAX_GENERATED_PAGES;
 pub mod image_adjust;
 mod image_convert;
 mod image_decode;
-pub(crate) use image_decode::decode_image_bytes_with;
+pub(crate) use image_decode::{decode_image_bytes, decode_image_bytes_with};
 mod images;
 pub use images::pt_per_source_px;
 mod keeps;
@@ -180,7 +180,6 @@ pub(crate) use geom::{
     transform_bounds, wght_for_font_style,
 };
 use image_convert::{cmyk32_to_rgba, l16_to_rgba, l8_to_rgba, rgb24_to_rgba};
-use image_decode::decode_image_bytes;
 use metrics::map_tab_alignment;
 pub use metrics::*;
 pub use nested_styles::*;

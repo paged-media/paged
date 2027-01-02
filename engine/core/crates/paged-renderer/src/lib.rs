@@ -32,6 +32,7 @@ pub mod pipeline;
 pub mod resource_provider;
 pub mod stand_in;
 mod view_number;
+pub mod view_pictures;
 pub mod view_scene;
 
 mod module;

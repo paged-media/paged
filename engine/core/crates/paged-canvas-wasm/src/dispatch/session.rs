@@ -141,6 +141,15 @@ impl WorkerCore {
             .collect()
     }
 
+    /// The faces text without a document is set and measured in: a module's
+    /// own view.
+    pub fn view_fonts(&self) -> &[FontEntry] {
+        match self.scene_font_registry.as_slice() {
+            [] => &self.font_registry,
+            own => own,
+        }
+    }
+
     fn session_faces(&self, scope: FontScope) -> Vec<FontEntry> {
         match scope {
             FontScope::Document => self.font_registry.clone(),

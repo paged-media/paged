@@ -95,6 +95,9 @@ const LEAN_DROP = LEAN_CI ? ["e2e/extensive-corpus.spec.ts"] : [];
 // tests/headless is the headless editor's `bun test` tier, not Playwright's.
 const HEADLESS = "headless/**";
 
+// The journeys of the worksheet, a project of their own.
+const WORKSHEET = "**/worksheet*.journey.spec.ts";
+
 // The behaviour suite's browser: bundled Chromium, headed only for the
 // WebGPU backend.
 const CHROMIUM_USE = {
@@ -245,6 +248,7 @@ export default defineConfig({
       // Do not treat a green `journeys` run as covering anything that
       // defers here.
       testMatch: "**/*.journey.spec.ts",
+      testIgnore: WORKSHEET,
       snapshotPathTemplate:
         "{testDir}/__screenshots__/{testFileName}/{arg}-{projectName}-{platform}{ext}",
       use: {
@@ -259,6 +263,35 @@ export default defineConfig({
             "--headless=new",
             "--enable-unsafe-webgpu",
             "--use-angle=metal",
+          ],
+        },
+      },
+    },
+    {
+      // The worksheet, which only WebGPU draws (sheet ADR 546): a project
+      // that runs wherever there is an adapter and fails where there is
+      // none. On Linux the full Chromium in its new headless draws with
+      // SwiftShader (editor-tests.yml, job `worksheet`); on a Mac, Chrome
+      // with Metal.
+      name: "worksheet",
+      testDir: "./tests/journey",
+      testMatch: WORKSHEET,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: process.platform === "darwin" ? "chrome" : "chromium",
+        deviceScaleFactor: 1,
+        headless: true,
+        launchOptions: {
+          args: [
+            "--enable-unsafe-webgpu",
+            ...(process.platform === "darwin"
+              ? ["--use-angle=metal"]
+              : [
+                  "--use-angle=swiftshader",
+                  "--enable-unsafe-swiftshader",
+                  "--enable-features=Vulkan",
+                  "--disable-vulkan-surface",
+                ]),
           ],
         },
       },
@@ -281,6 +314,7 @@ export default defineConfig({
         "**/gpu-reentrancy.journey.spec.ts",
         "**/snapshot-backends.journey.spec.ts",
         "**/gpu-device-loss.journey.spec.ts",
+        WORKSHEET,
       ],
       snapshotPathTemplate:
         "{testDir}/__screenshots__/{testFileName}/{arg}-{projectName}-{platform}{ext}",
