@@ -48,6 +48,14 @@ was written down and not used. With the Word and the deck kind it is, and these 
    the picker, Picture adjustments and History stay in all of them. Each application's menus are in
    `apps/canvas/src/solo/{doc,slide}.ts`. The preset guard checks that a row that shows a panel names one
    the preset has.
+10. **The chrome around its pages has no layout in it.** With a caret the control bar names no target: what
+    one types in is the document, so there is no Frame | Text switch and no "Local" chip. The bar has the
+    module's groups where a layout has its page, new frame and proof groups, and the document row offers the
+    page views the application's own menus name, or none. In every editor the Type tool's groups ("how it
+    starts a text", "new text") are there only while no text is selected.
+11. **Such a document says where it came from as any other does.** A new one, and one from a template, reads
+    "Not saved yet"; an opened file reads "No changes". The pages carry a name either way, and the name was
+    taken for a file.
 
 ## Consequences
 
@@ -57,7 +65,8 @@ found under Open recent and in the recovery list, never in the publishing editor
 ## Evidence
 
 `test/unit/app/application-pages.test.ts`, `test/unit/app/session-continuity.test.ts`,
-`test/embed/nothing-open.dom.test.tsx`, plugin-sdk's `test/reveal-text.spec.ts`; over the real engine,
+`test/embed/nothing-open.dom.test.tsx`, `test/shell/application-shell.dom.test.tsx`, the shell's
+`test/chrome/control-bar/bar-model.test.ts`, plugin-sdk's `test/reveal-text.spec.ts`; over the real engine,
 the headless tests of the Word and the deck kind and the two journeys
 `tests/journey/focused/solo-{doc,slide}.journey.spec.ts`.
 

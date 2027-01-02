@@ -220,6 +220,45 @@ const offer = (over: Partial<BarOffer> = {}): BarOffer => ({
   ...over,
 });
 
+describe("the Type tool in hand", () => {
+  const type = "paged.tool.type";
+  test("says how it starts a text, and nothing while text is selected", () => {
+    expect(resolveBarContexts(state({ tool: type })).contexts).toEqual([
+      toolContext(type),
+      BAR_CONTEXT.document,
+    ]);
+    expect(
+      resolveBarContexts(state({ tool: type, text: true, caret: true }))
+        .contexts,
+    ).toEqual([BAR_CONTEXT.text, BAR_CONTEXT.caret]);
+    expect(
+      resolveBarContexts(
+        state({
+          tool: type,
+          text: true,
+          editContext: "word",
+          moduleStrip: true,
+        }),
+      ).contexts,
+    ).toEqual(["word"]);
+  });
+});
+
+describe("an application whose document is pages in the engine", () => {
+  test("has its module's controls, and none of a layout's pages and frames", () => {
+    const bar = (over: Partial<BarContextInput>) =>
+      resolveBarContexts(state({ ofKind: true, ...over })).contexts;
+    const tool = "paged.tool.type";
+    expect(bar({ editContext: "word", tool })).toEqual(["word"]);
+    expect(bar({ editContext: "deck", elements: 1 })).toEqual([
+      "deck",
+      BAR_CONTEXT.object,
+    ]);
+    // Before its module's context is there.
+    expect(bar({})).toEqual([BAR_CONTEXT.own]);
+  });
+});
+
 describe("an application's own document", () => {
   const input = { documentOpen: true, loading: false, elements: 0 };
   test("has its module's context as the whole bar, and nothing without one", () => {
