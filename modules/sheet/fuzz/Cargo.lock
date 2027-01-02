@@ -872,6 +872,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "paged-view-scene"
+version = "0.0.0"
+
+[[package]]
 name = "paged-warp"
 version = "0.0.0"
 
@@ -1220,6 +1224,7 @@ dependencies = [
 name = "sheet-grid"
 version = "0.0.0"
 dependencies = [
+ "paged-view-scene",
  "serde",
  "sheet-chart",
  "sheet-core",
