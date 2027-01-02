@@ -153,27 +153,36 @@ export function createWebDocument(
     return fitted?.seq ?? seq;
   }
 
-  /** Put what was typed into the document. */
+  /** Put what was typed into the document. Whatever goes wrong, it is still
+   *  to be put in afterwards: the next save tries again. */
   async function put(): Promise<void> {
     const [part] = typed;
-    const frame = state.frame;
-    if (!part || !frame || !held) return;
-    const began = now();
+    if (!part || !state.frame || !held) return;
     typed.delete(part);
-    const { layout: _, ...own } = held;
-    const source = { ...own, [part]: state[part] };
-    const refused = (reason: string) => {
+    try {
+      await putIn(part, state.frame, held);
+    } catch (err) {
       typed.add(part);
+      const reason = err instanceof Error ? err.message : String(err);
       const problem = t(M.notStored, { reason });
       set({ problem });
-      throw new Error(problem);
-    };
-    if (source[part] === held[part]) {
+      throw new Error(problem, { cause: err });
+    }
+  }
+
+  async function putIn(
+    part: SourcePart,
+    frame: ElementId,
+    { layout: _, ...was }: WebFrameSource,
+  ): Promise<void> {
+    const began = now();
+    const source = { ...was, [part]: state[part] };
+    if (source[part] === was[part]) {
       set({ problem: null });
       return;
     }
     const write = await labelWrite(here, frame, source);
-    if ("refused" in write) return refused(write.refused);
+    if ("refused" in write) throw new Error(write.refused);
     const joins =
       burst && burst.part === part && began - burst.at < burstMs
         ? burst.seq
@@ -186,7 +195,7 @@ export function createWebDocument(
     // Another step was made since: this is one of its own.
     if (!made.applied && joins !== undefined)
       made = await here.document.mutate(write.op, named);
-    if (!made.applied) return refused(describeRefusal(made.error));
+    if (!made.applied) throw new Error(describeRefusal(made.error));
     if (state.problem) set({ problem: null });
     const seq = await fit(source, made.appliedSeq);
     wroteAt = now();

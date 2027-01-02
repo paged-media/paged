@@ -25,9 +25,11 @@ or a refresh that filled it would destroy what the person came to keep.
 4. **The pages leave as files of their own**: a Paged project, a PDF, or print. The project holds no records,
    no queries and no label of the module, so it can be handed on.
 5. **Pages already made are kept until new ones are asked for.** After a change of the template or the data
-   they are marked as the ones from before.
+   they are marked as the ones from before, and so they are when making new ones fails: that copy is thrown
+   away, and the pages from before are not handed out for the new ones.
 6. **New data is one step of the document** (`keepAsStep`), named for what was done, and one undo takes it
-   back. It changes what the template is filled with and nothing on its pages.
+   back. It changes what the template is filled with and nothing on its pages. Data that could not be put
+   into the document is not taken for saved: the save is refused and the next one tries again.
 7. **Which column fills a field of another name is kept in the query** (`records.ts`):
    `SELECT *, "title" AS "name" FROM products`. The full editor and `paged data merge` read the same query, so
    they fill the same fields. Names that differ only in letter case, spaces or signs are matched without

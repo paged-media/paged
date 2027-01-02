@@ -55,6 +55,37 @@ const FACE = new Uint8Array(
 );
 const csv = (text: string) => new TextEncoder().encode(text);
 
+/** `host`, whose `asked` hears of every call at the doors of a document
+ *  before it is made, and may break it off. */
+function watched(host: BundleHost, asked: (door: string) => void): BundleHost {
+  const over = <T extends object>(name: string, doors: T): T =>
+    new Proxy(Object.create(doors) as T, {
+      get(_, door) {
+        const value = Reflect.get(doors, door) as unknown;
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          if (!String(door).startsWith("on")) asked(`${name}.${String(door)}`);
+          return Reflect.apply(value, doors, args);
+        };
+      },
+    });
+  // A host is wrapped once more by the suite: what is laid over it has to
+  // stay configurable for that.
+  const door = (value: unknown) => ({ value, configurable: true });
+  return Object.create(host, {
+    document: door(over("document", host.document)),
+    parts: door(over("parts", host.parts)),
+    model: door(over("model", host.model)),
+    forDocument: door((id: string) => {
+      const other = host.forDocument(id);
+      return other && watched(other, asked);
+    }),
+  }) as BundleHost;
+}
+const silent = () => {
+  throw new Error("the engine did not answer");
+};
+
 describe.skipIf(!gate.ready && !gate.required)(
   `an application of data templates [data.application]${gate.ready ? "" : ` (unavailable: ${gate.missing})`}`,
   () => {
@@ -65,13 +96,38 @@ describe.skipIf(!gate.ready && !gate.required)(
     });
 
     async function begin() {
-      const env = await headlessEnv({ defaultFont: FACE });
+      // What a test lets break: at the template's doors, and at a copy's.
+      const breaks = {
+        template: (_door: string) => {},
+        copy: (_door: string) => {},
+      };
+      const copies = { open: 0 };
+      const env = await headlessEnv({
+        defaultFont: FACE,
+        window: (bh) => watched(bh, (door) => breaks.template(door)),
+      });
       const { createStudio } = await import("../../src/application/studio");
       const { makeTemplate } =
         await import("../../src/application/sample-templates");
       const saved: { name: string; bytes: Uint8Array }[] = [];
       const host = new Proxy(env.host, {
         get(o, p, r) {
+          if (p === "documents")
+            return Object.create(o.documents, {
+              withCopy: {
+                value: async (work: (copy: BundleHost) => Promise<unknown>) => {
+                  copies.open += 1;
+                  const over = (door: string) => breaks.copy(door);
+                  try {
+                    return await o.documents.withCopy((copy) =>
+                      work(watched(copy, over)),
+                    );
+                  } finally {
+                    copies.open -= 1;
+                  }
+                },
+              },
+            });
           if (p !== "shell") return Reflect.get(o, p, r);
           return new Proxy(o.shell, {
             get(s, q, rs) {
@@ -104,6 +160,8 @@ describe.skipIf(!gate.ready && !gate.required)(
         views,
         makeTemplate,
         saved,
+        breaks,
+        copies,
         undo,
         template,
         pages,
@@ -217,6 +275,104 @@ describe.skipIf(!gate.ready && !gate.required)(
       await at.host.document.undo();
       await until(() => at.studio.get().records?.total === 8);
       expect(await words(at.host)).toEqual(text);
+    });
+
+    for (const [what, door] of [
+      ["part of its data", "parts.write"],
+      ["step of its data", "document.mutate"],
+    ] as const)
+      it(`is not settled while a ${what} is not in the document`, async () => {
+        const at = await cards();
+        const steps = await at.undo();
+        let tries = 0;
+        at.breaks.template = (asked) => {
+          if (asked !== door) return;
+          tries += 1;
+          silent();
+        };
+        at.pick([
+          {
+            name: "autumn.csv",
+            bytes: csv("sku,name,price,category\nB1,Pear,2,Fruit\n"),
+            mimeType: "text/csv",
+          },
+        ]);
+        await at.studio.chooseFile();
+        expect(at.studio.get().problem).toBeTruthy();
+        // The next save tries again, and nothing does so by itself.
+        await later();
+        const tried = tries;
+        await later();
+        expect(tries).toBe(tried);
+        for (let n = 0; n < 2; n += 1)
+          await expect(at.studio.settle()).rejects.toThrow();
+        expect(tries).toBeGreaterThan(tried);
+        expect(await at.undo()).toBe(steps);
+
+        at.breaks.template = () => {};
+        await at.studio.settle();
+        expect(await at.undo()).toBe(steps + 1);
+        expect(at.studio.get().records).toMatchObject({ total: 1 });
+      });
+
+    it("settles what was defined before the engine of the data was needed", async () => {
+      const at = await begin();
+      await at.makeTemplate(at.host, "blank");
+      await at.studio.opened("");
+      at.session.addQuery("shelf", "SELECT 1 AS n", "recordStream");
+      await at.studio.settle();
+      expect(at.session.getState().persistence).toMatchObject({
+        status: "saved",
+        hash: expect.any(String),
+      });
+    });
+
+    it("keeps the pages of before when new ones fail half way", async () => {
+      const at = await cards();
+      expect(await at.studio.generate()).toBe(true);
+      const { output } = at.studio.get();
+      const before = await at.template();
+      const steps = await at.undo();
+      // At the first call at the copy's doors, then at the second, and so on
+      // until nothing breaks.
+      const broke: string[] = [];
+      for (let nth = 1; ; nth += 1) {
+        let left = nth;
+        at.breaks.copy = (door) => {
+          left -= 1;
+          if (left !== 0) return;
+          broke.push(door);
+          silent();
+        };
+        if (await at.studio.generate()) break;
+        expect(at.studio.get()).toMatchObject({ stale: true, working: null });
+        expect(at.studio.get().problem).toContain("did not answer");
+        expect(at.studio.get().output).toBe(output);
+        // Only the copy of the pages of before is still open.
+        await until(() => at.copies.open === 1);
+        const shot = await output!.picture(output!.pages[0]!.id, 200);
+        expect(shot!.widthPx).toBe(200);
+      }
+      // Before the merge and after it.
+      expect(broke).toContain("model.activeDocument");
+      expect(broke.at(-1)).toBe("document.collection");
+      expect(at.studio.get()).toMatchObject({ stale: false, problem: null });
+      expect(at.studio.get().output).not.toBe(output);
+      await until(() => at.copies.open === 1);
+      expect(await at.undo()).toBe(steps);
+      expect(await at.template()).toEqual(before);
+    });
+
+    it("hands out no pages of before for the ones that failed", async () => {
+      const at = await cards();
+      expect(await at.studio.generate()).toBe(true);
+      at.breaks.copy = silent;
+      expect(await at.studio.generate()).toBe(false);
+      await at.studio.savePages();
+      expect(at.saved).toEqual([]);
+      at.breaks.copy = () => {};
+      await at.studio.savePages();
+      expect(at.saved).toHaveLength(1);
     });
 
     it("keeps which column fills a field with the data", async () => {

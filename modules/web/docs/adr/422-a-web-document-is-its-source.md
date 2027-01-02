@@ -27,7 +27,8 @@ document, and the pages are what it comes to.
    the step has its pages.
 5. **What is typed waits for a pause** (or for Save, an export, undo and Close, through `finishEdit`) and
    counts as unsaved work from the first key. What is typed without a pause is one undo step, and the
-   HTML and the CSS never share one.
+   HTML and the CSS never share one. A write that fails, whether refused or broken off, leaves the text
+   typed and unsaved: the save is refused, the panel says why, and the next save tries again.
 6. **Four actions, four names.** The pages are drawn as the source changes. "Draw the pages again" is for
    what changed outside it. "Show the browser preview" shows the page as a browser does, without pages,
    in the sandbox of ADR [408](408-no-page-javascript.md). "Export the HTML page" and the host's PDF

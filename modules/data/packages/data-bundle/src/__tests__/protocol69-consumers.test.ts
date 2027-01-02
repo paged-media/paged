@@ -347,7 +347,8 @@ function labelHost(opts: {
   let label: string | null = opts.label ?? null;
   const mutations: Mutation[] = [];
   const reads: string[] = [];
-  const willSave: (() => Promise<void>)[] = [];
+  type Saving = { format: "paged"; switching?: true };
+  const willSave: ((ev: Saving) => Promise<void>)[] = [];
   const changes: ((ev: { kind: string }) => void)[] = [];
   const apply = (m: Mutation) => {
     const ops = m.op === "batch" ? (m.args as { ops: Mutation[] }).ops : [m];
@@ -376,7 +377,7 @@ function labelHost(opts: {
         value: "old",
       },
     ],
-    onWillSave: (f: () => Promise<void>) => (
+    onWillSave: (f: (ev: Saving) => Promise<void>) => (
       willSave.push(f),
       { dispose() {} }
     ),
@@ -429,8 +430,8 @@ function labelHost(opts: {
     label: () => (label ? labelledVersion(JSON.parse(label)) : null),
     setLabel: (hash: string | null) =>
       (label = hash ? JSON.stringify({ v: 1, data: { session: hash } }) : null),
-    save: async () => {
-      for (const f of willSave) await f();
+    save: async (ev?: { switching: true }) => {
+      for (const f of willSave) await f({ format: "paged", ...ev });
     },
     undo: () => {
       for (const f of changes) f({ kind: "undoApplied" });
@@ -488,6 +489,33 @@ describe("the session version is named in the document label (protocol 69) [data
     );
     expect(part.base).toBe(labelled);
   });
+
+  for (const [what, ev] of [
+    ["a save", undefined],
+    ["a switch to another document", { switching: true }],
+  ] as const)
+    it(`${what} is refused while the data is not in the document, and the next one tries again [data.plugin.persistence]`, async () => {
+      const h = labelHost({ v69: true });
+      const s = await sessionWith(h.host, fakeEngine({}));
+      const write = h.host.parts.write;
+      h.host.parts.write = async () => {
+        throw new Error("no room is left");
+      };
+      s.addVariableBinding("v", "anchor", "q", "a");
+      // The host asks the person, with the reason.
+      for (let n = 0; n < 2; n += 1)
+        await expect(h.save(ev)).rejects.toThrow("no room is left");
+      expect(s.getState().persistence.status).toBe("pending");
+      expect(h.parts.has("session.json")).toBe(false);
+
+      h.host.parts.write = write;
+      await h.save(ev);
+      expect(s.getState().persistence).toMatchObject({
+        status: "saved",
+        failed: undefined,
+      });
+      expect(h.parts.has("session.json")).toBe(true);
+    });
 
   it("reopen: the part while the label names its base, else the labelled version [data.plugin.persistence]", async () => {
     const base = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

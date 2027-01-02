@@ -298,6 +298,16 @@ export function valuesPartOf(v: PersistedValues): string | null {
   return "ref" in v ? appliedValuesPartPath(v.ref.hash) : null;
 }
 
+/** The data parts a saved session names. */
+export function namedParts(saved: PersistedSession): Set<string> {
+  return new Set(
+    [
+      ...saved.data.map(dataPartOf),
+      ...Object.values(saved.appliedValues ?? {}).map(valuesPartOf),
+    ].filter((part) => part !== null),
+  );
+}
+
 /** What the last store of each query's values made, so an unchanged
  *  snapshot is not hashed again on every session write. */
 export type ValuesCache = Map<string, { json: string; entry: PersistedValues }>;

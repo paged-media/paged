@@ -448,6 +448,11 @@ query, expr }` (an expression property binding, which `apply` writes with the se
   data carries one more op, the label. If the engine refuses the label op, the write goes
   again without it and the session stops labelling (then container parts take no part in
   undo: what a binding writes undoes as usual, the session part does not).
+- **Data that cannot be written is not left out in silence.** When the session part or the pictures
+  of the asset columns cannot go into the document, the will-save listener rejects with the reason
+  and the editor asks the person (editor ADR 1259): on a save, a copy and a switch to another
+  document. A PDF export is refused. The Data sources panel gives the same reason, and the next
+  save tries again.
 - **The Bindings panel binds over the query picked under "Records from"**: all rows of any
   source, or a query saved in the Data query panel. Until a source exists it shows an empty
   state that links to Data sources. The demo-binding buttons are gone.
