@@ -805,6 +805,9 @@ export const WORKSHEET = defineMessages("sheet.worksheet", {
   close: "Close",
   insertChart: "Insert chart",
   insert: "Insert",
+  // A tab that is one chart, read aloud.
+  chartSheet: "{name}, a chart sheet",
+  chartSheetTitled: "{title}: {name}, a chart sheet",
   // Read aloud when one is selected.
   chartSelected: "Chart {name} selected",
   pictureSelected: "Picture {name} selected",

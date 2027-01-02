@@ -102,6 +102,8 @@
   "sheet.command.objectToBack": "In den Hintergrund",
   "sheet.worksheet.insertChart": "Diagramm einfügen",
   "sheet.worksheet.insert": "Einfügen",
+  "sheet.worksheet.chartSheet": "{name}, ein Diagrammblatt",
+  "sheet.worksheet.chartSheetTitled": "{title}: {name}, ein Diagrammblatt",
   "sheet.worksheet.chartSelected": "Diagramm {name} ausgewählt",
   "sheet.worksheet.pictureSelected": "Bild {name} ausgewählt",
   "sheet.worksheet.shapeSelected": "Form {name} ausgewählt",

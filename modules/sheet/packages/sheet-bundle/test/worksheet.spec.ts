@@ -124,6 +124,7 @@ function open() {
     grid,
     engine: () => engine,
     sheet: () => sheet,
+    chart: () => sheet === CHART,
     epoch: () => epoch,
     selection: () => model && { model, areas: [] },
     select: (next) => {
@@ -171,10 +172,29 @@ function open() {
   };
 }
 
+/** The id of a sheet that is a chart. */
+const CHART = 9;
 const START = { firstRow: 0, firstCol: 0, scrollX: 0, scrollY: 0 };
 const drawnNow = () => new Promise((done) => setTimeout(done, 20));
 
 describe("a worksheet's window", () => {
+  test("is not over a chart sheet, and is back where it was after one", async () => {
+    const w = open();
+    const gone = w.target.doors.showWorksheet(() => {}, AREA);
+    w.select(30, 2);
+    await drawnNow();
+    const left = w.at();
+    w.show(CHART);
+    expect(w.active()).toBeUndefined();
+    expect(w.at().firstRow).toBeUndefined();
+    // The cells leave the screen for the chart.
+    gone();
+    w.show(0);
+    w.target.doors.showWorksheet(() => {}, AREA);
+    expect(w.at()).toEqual(left);
+    expect(w.active()).toEqual({ row: 30, col: 2 });
+  });
+
   test("opens at A1, with A1 selected", () => {
     const w = open();
     const scenes: GridScene[] = [];

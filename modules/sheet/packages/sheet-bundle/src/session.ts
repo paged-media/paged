@@ -148,7 +148,12 @@ import { documentMemory, type FormatStep } from "./document-memory";
 import type { DocumentMemory, WorkbookAside } from "./document-memory";
 import { editJournal } from "./edit-journal";
 import { printing } from "./printing";
-import { sheetBeside, sheetTabs, type Renumbering } from "./sheet-tabs";
+import {
+  chartOnShow,
+  sheetBeside,
+  sheetTabs,
+  type Renumbering,
+} from "./sheet-tabs";
 import { SheetRefusal, type SheetVersion } from "./engine-objects";
 import {
   placedStep,
@@ -536,6 +541,7 @@ export function createWorkbookSession(
     grid,
     engine: () => state.engine,
     sheet: () => state.activeSheet,
+    chart: () => chartOnShow(api) !== null,
     epoch: () => loadEpoch,
     selection: () => {
       const model = currentModel();

@@ -34,6 +34,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { contributeApplication } from "../src/application";
 import { contributeGridCommands } from "../src/grid-commands";
+import { chartOnShow } from "../src/sheet-tabs";
 import { createWorkbookSession } from "../src/session";
 import { fakeBundleHost } from "./fake-host";
 
@@ -92,7 +93,13 @@ async function application(active = true) {
     workbookIsOpen: open,
     refused,
   });
-  contributeGridCommands(host, session, open, refused);
+  const shown = () => open() && app.ui.shown().printing === null;
+  contributeGridCommands(
+    host,
+    session,
+    { cells: () => shown() && !chartOnShow(session), sheet: shown },
+    refused,
+  );
   app.begin();
   const run = async (id: string) => {
     const c = commands.get(`${C}.${id}`)!;
@@ -105,6 +112,29 @@ async function application(active = true) {
 }
 
 describe("a workbook's application", () => {
+  it("offers on a chart sheet what acts on a sheet, and nothing of cells", async () => {
+    const a = await application();
+    await a.session.newWorkbook();
+    a.session.addSheet();
+    const engine = a.session.state().engine!;
+    const list = engine.listSheets;
+    engine.listSheets = () =>
+      list().map((s) => (s.id === 1 ? { ...s, kind: "chartsheet" } : s));
+    a.session.setFrameSheet(1);
+    a.session.setFrameSheet(0);
+    expect(await a.run("toggleBold")).toBe(true);
+    a.session.setFrameSheet(1);
+    expect(await a.run("toggleBold")).toBe(false);
+    expect(await a.run("insertChart")).toBe(false);
+    expect(await a.run("insertPageBreak")).toBe(false);
+    expect(a.session.state().gridSelection).toBeNull();
+    expect(a.session.beginCellEdit("7", "enter")).toBe(false);
+    // The bar has nothing for it.
+    expect(a.contexts.at(-1)).toBeNull();
+    expect(await a.run("moveSheetLeft")).toBe(true);
+    engine.listSheets = list;
+  });
+
   it("has its worksheet and its keys, and takes the document while a workbook is open", async () => {
     const a = await application();
     expect(a.panels.map((p) => p.id)).toEqual([

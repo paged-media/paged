@@ -67,6 +67,8 @@ export interface WorksheetDeps {
   engine():
     (SheetEngineView & Pick<SheetEngine, "resolveRange" | "addChart">) | null;
   sheet(): number | null;
+  /** The sheet is a chart: it has no cells to put a window over. */
+  chart(): boolean;
   /** Counts the workbooks: what was remembered is the last one's. */
   epoch(): number;
   selection(): {
@@ -181,6 +183,8 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
       target.follow();
       return () => {
         area = null;
+        // Whoever shows the sheet again finds it where it was left.
+        over = null;
         unmount();
       };
     },
@@ -243,7 +247,7 @@ export function worksheetTarget(deps: WorksheetDeps): WorksheetTarget {
         places = new Map();
         over = null;
       }
-      if (!deps.engine() || sheet === null) {
+      if (!deps.engine() || sheet === null || deps.chart()) {
         over = null;
         if (grid.window) grid.close();
         return;

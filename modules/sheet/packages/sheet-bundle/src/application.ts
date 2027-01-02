@@ -28,6 +28,7 @@ import { t } from "@paged-media/strings";
 import { COMMANDS, NOTICES, PANELS } from "./messages";
 import { objectCommands } from "./object-commands";
 import type { SessionResult, WorkbookSession } from "./session";
+import { chartOnShow } from "./sheet-tabs";
 import { makeWorksheetEditor } from "./surface/worksheet-editor";
 import { worksheetUi, type WorksheetUi } from "./surface/worksheet-ui";
 
@@ -94,7 +95,8 @@ export function contributeApplication(
     component: makeWorksheetEditor({ host, session, ui }),
     when: () => active,
   });
-  const cellsAreShown = () => workbookIsOpen() && ui.shown().printing === null;
+  const sheetIsShown = () => workbookIsOpen() && ui.shown().printing === null;
+  const cellsAreShown = () => sheetIsShown() && chartOnShow(session) === null;
   const command = (
     id: keyof typeof COMMANDS & string,
     run: () => SessionResult | void | Promise<SessionResult | void>,
@@ -113,7 +115,11 @@ export function contributeApplication(
   command("zoomIn", () => ui.zoom.step(1));
   command("zoomOut", () => ui.zoom.step(-1));
   command("zoom100", () => ui.zoom.set(1));
-  command("renameSheet", () => ui.askName(session.state().activeSheet));
+  command(
+    "renameSheet",
+    () => ui.askName(session.state().activeSheet),
+    () => active && sheetIsShown(),
+  );
   for (const [id, run, offered] of objectCommands(host, session, ui))
     command(id, run, () => active && cellsAreShown() && (offered?.() ?? true));
   const pages = () => active && workbookIsOpen();
