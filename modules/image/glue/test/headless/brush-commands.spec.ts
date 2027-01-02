@@ -8,6 +8,7 @@ import { describe, expect, it } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { DEFAULT_COLORS } from "../../src/color-state";
 import { bundleOnHeadless, C, imageShape } from "../command-kit";
 
 async function ingested() {
@@ -77,6 +78,17 @@ describe("brush commands (plugin state, never the document)", () => {
     const k = await ingested();
     await k.run(`${C}.toggleLockTransparent`);
     expect(k.session.state().dynamics.lockAlpha).toBe(true);
+    sentNothing(k);
+    k.dispose();
+  });
+
+  it("defaultColors gives black and white, and sends nothing", async () => {
+    covers("command:media.paged.image.command.defaultColors");
+    const k = await ingested();
+    k.session.setForeground([1, 0, 0, 1]);
+    await k.run(`${C}.defaultColors`);
+    expect(k.session.state().colors).toEqual(DEFAULT_COLORS);
+    expect(k.session.state().brush.color).toEqual(DEFAULT_COLORS.fg);
     sentNothing(k);
     k.dispose();
   });
