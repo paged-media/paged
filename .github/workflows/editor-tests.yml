@@ -269,6 +269,8 @@ jobs:
       # The engine's wasm packages and the bundles' engine wasm: the
       # typecheck reads canvas-wasm's .d.ts, and the wasm budget and the
       # module door measure the wasm the app ships.
+      - name: engine wasm packages
+        uses: ./.github/actions/engine-wasm
       - name: module wasm (sheet)
         uses: ./.github/actions/module-wasm
         with: { module: sheet }
