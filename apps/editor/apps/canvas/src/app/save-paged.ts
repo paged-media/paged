@@ -327,10 +327,17 @@ const ofItsDocument = (ctx: SavePagedContext): SavePagedContext => ({
   scope: documentScopeOf(ctx.scope),
 });
 
+/** A save a person asks for holds what they typed in a field and did not
+ *  enter. */
+function askedFor(ctx: SavePagedContext): SavePagedContext {
+  documentSessionsOf(ctx.scope).enterTyped();
+  return ofItsDocument(ctx);
+}
+
 /** Save the open document; resolves once every step has reported. A save
  *  whose destination question was cancelled stores nothing and says so. */
 export function savePagedFile(asked: SavePagedContext): Promise<void> {
-  const ctx = ofItsDocument(asked);
+  const ctx = askedFor(asked);
   return savingDocument(ctx.scope, () => saveDocument(ctx));
 }
 
@@ -378,7 +385,7 @@ async function saveDocument(ctx: SavePagedContext): Promise<void> {
  * state and says where it went. The original file is never written.
  */
 export function savePagedCopy(asked: SavePagedContext): Promise<void> {
-  const ctx = ofItsDocument(asked);
+  const ctx = askedFor(asked);
   return savingDocument(ctx.scope, () => copyDocument(ctx));
 }
 
@@ -459,7 +466,7 @@ async function writeCopy(ctx: SavePagedContext, whole = false): Promise<void> {
  * application's own document also chooses its format.
  */
 export function savePagedAs(asked: SavePagedContext): Promise<void> {
-  const ctx = ofItsDocument(asked);
+  const ctx = askedFor(asked);
   return savingDocument(ctx.scope, () => {
     const own = kindDocumentOf(ctx.scope);
     return own ? saveKindDocument(ctx, own, "save-as") : copyDocument(ctx);
