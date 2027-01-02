@@ -22,7 +22,9 @@
 #![allow(non_snake_case)]
 
 use paged_canvas::{CanvasModel, CanvasOptions, Mutation};
-use paged_model::{CharacterRun, Justification, Paragraph, ParagraphStyleDef, StartParagraph};
+use paged_model::{
+    Change, ChangeKind, CharacterRun, Justification, Paragraph, ParagraphStyleDef, StartParagraph,
+};
 
 const TITLE: &str = "ParagraphStyle/Title";
 const BODY: &str = "ParagraphStyle/Body";
@@ -156,4 +158,103 @@ fn what_marks_one_place_is_not_repeated__feat__stories_text_text_insert() {
         assert_eq!((two.drop_cap_characters, two.drop_cap_lines), (0, 0));
     }
     assert_eq!(paragraphs(&m)[2].runs[0].hyperlink_source, None);
+}
+
+#[test]
+fn an_empty_line_keeps_its_formatting__feat__stories_text_text_insert() {
+    // Enter twice, and Enter at a line's start: the line left empty is bold.
+    for presses in [&[3, 4][..], &[0][..]] {
+        let (mut m, story) = model(vec![item(BODY)]);
+        let before = m.scene().canonical_hash();
+        for at in presses {
+            type_at(&mut m, &story, *at, "\n");
+        }
+        let empty = presses[presses.len() - 1];
+        assert_eq!(
+            runs(&paragraphs(&m)[presses.len() - 1]),
+            [("", Some("Bold"))]
+        );
+        type_at(&mut m, &story, empty, "Two");
+        assert_eq!(
+            runs(&paragraphs(&m)[presses.len() - 1]),
+            [("Two", Some("Bold"))]
+        );
+        for _ in 0..=presses.len() {
+            m.undo().expect("undo");
+        }
+        assert_eq!(m.scene().canonical_hash(), before);
+    }
+}
+
+#[test]
+fn a_links_look_ends_with_the_link__feat__stories_text_text_insert() {
+    let link = CharacterRun {
+        text: "site".into(),
+        character_style: Some("CharacterStyle/Hyperlink".into()),
+        hyperlink_source: Some("link".into()),
+        point_size: Some(24.0),
+        ..Default::default()
+    };
+    let strong = CharacterRun {
+        character_style: Some("CharacterStyle/Strong".into()),
+        ..bold("See ")
+    };
+    // After "See ", it is that text's look; a line that is all link keeps
+    // its size and loses the link's style.
+    for (text, style, font, size) in [
+        (
+            vec![strong, link.clone()],
+            Some("CharacterStyle/Strong"),
+            Some("Bold"),
+            None,
+        ),
+        (vec![link], None, None, Some(24.0)),
+    ] {
+        let end: usize = text.iter().map(|r| r.text.len()).sum();
+        let (mut m, story) = model(vec![Paragraph {
+            paragraph_style: Some(BODY.into()),
+            runs: text,
+            ..Default::default()
+        }]);
+        type_at(&mut m, &story, end as u32, "\n");
+        type_at(&mut m, &story, end as u32 + 1, "Two");
+        let two = &paragraphs(&m)[1].runs[0];
+        assert_eq!(two.hyperlink_source, None);
+        assert_eq!(two.character_style.as_deref(), style);
+        assert_eq!(two.font_style.as_deref(), font);
+        assert_eq!(two.point_size, size);
+    }
+}
+
+#[test]
+fn enter_while_changes_are_tracked_is_one_insertion__feat__stories_text_text_insert() {
+    let (mut m, story) = model(vec![item(BODY)]);
+    let before = m.scene().canonical_hash();
+    let preference = &mut m.scene_mut().designmap.document_preference;
+    preference.track_changes = Some(true);
+    preference.track_changes_author = Some("Author A".into());
+    type_at(&mut m, &story, 3, "\n");
+    type_at(&mut m, &story, 4, "Two");
+    let [one, two] = paragraphs(&m) else {
+        panic!("two paragraphs");
+    };
+    let inserted = |c: &Option<Change>| c.as_ref().map(|c| c.kind) == Some(ChangeKind::Insert);
+    assert!(inserted(&one.mark_revision), "the break is inserted");
+    assert!(
+        !inserted(&one.runs[0].revision),
+        "the text before it is not"
+    );
+    assert!(inserted(&two.runs[0].revision), "the text after it is");
+    assert!(two.mark_revision.is_none() && two.props_change.is_none());
+    assert_eq!(runs(two), [("Two", Some("Bold"))]);
+    m.apply_mutation(&Mutation::RejectChange {
+        story_id: None,
+        id: None,
+        author: None,
+    })
+    .expect("reject");
+    let preference = &mut m.scene_mut().designmap.document_preference;
+    preference.track_changes = None;
+    preference.track_changes_author = None;
+    assert_eq!(m.scene().canonical_hash(), before, "nothing is left of it");
 }
