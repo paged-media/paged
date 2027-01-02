@@ -6926,7 +6926,6 @@
   "app.propertyWords.frameCornerRadiusBottomLeft": "Eckengröße unten links",
   "app.emptyCanvas.moreSamples": "Weitere Beispiele",
   "app.saveDoors.saveAs": "Speichern unter …",
-  "app.saveKind.copyBase": "{name} Kopie",
   "app.saveKind.copyDownload": "Download gestartet: {name}",
   "app.saveKind.copySaved": "Kopie als {name} gespeichert",
   "app.saveKind.partsKept": "im gewählten Format hätten Teile des Dokuments gefehlt",

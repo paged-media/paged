@@ -78,7 +78,8 @@ export default function ConflictQuestion({
       minute: "2-digit",
     });
   const changed = conflict.code === "changed-on-disk";
-  const copy = `${conflict.file.name.replace(/\.paged$/i, "")}-copy.paged`;
+  // Of the same sort: an application's file is a workbook, a Word file.
+  const copy = conflict.file.name.replace(/(\.[^.]+)?$/, "-copy$1");
   const run = (door: (() => Promise<void>) | undefined) => {
     if (!door || busy) return;
     setBusy(true);

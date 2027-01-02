@@ -405,10 +405,10 @@ describe("saving", () => {
     saving = savePagedCopy(app.save());
     await answerNext(app, {
       format: app.kind.formats[0],
-      fileName: "a copy.book",
+      fileName: "a-copy.book",
     });
     await saving;
-    expect(app.downloads).toEqual(["a copy.book=book:one"]);
+    expect(app.downloads).toEqual(["a-copy.book=book:one"]);
     expect(app.dirty()).toBe(true);
     expect(getOpenFileHandle(app.scope)).toBe(disk.handle);
     expect(saveStateOf(app.scope).get().saved).toBeNull();

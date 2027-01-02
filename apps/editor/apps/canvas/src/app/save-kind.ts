@@ -71,7 +71,6 @@ import {
 const M = defineMessages("app.saveKind", {
   save: "save",
   saveCopy: "save a copy",
-  copyBase: "{name} copy",
   copySaved: "Saved a copy as {name}",
   copyDownload: "Download started: {name}",
   partsKept: "the format would have left parts of the document out",
@@ -93,7 +92,7 @@ async function askWhere(
   format: DocumentFormat,
 ): Promise<KindDestination | null> {
   const title = titleOf(ctx, doc);
-  const baseName = purpose === "copy" ? t(M.copyBase, { name: title }) : title;
+  const baseName = purpose === "copy" ? `${title}-copy` : title;
   // A first save keeps to the document's own format: another one is asked
   // for by name, with Save as.
   const formats =
