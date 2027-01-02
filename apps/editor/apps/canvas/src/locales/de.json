@@ -6581,7 +6581,6 @@
   "app.typeTool.fromStyles": "Aus dem Format",
   "app.typeTool.reset": "Zurücksetzen",
   "app.typeTool.resetTitle": "Neue Textrahmen erhalten wieder das Aussehen ihrer Formate",
-  "app.typeTool.textSelected": "Der ausgewählte Text hat eigene Steuerelemente",
   "app.pageToolBar.pageSize": "Seitengröße",
   "app.pageToolBar.preset": "Vorgabe",
   "app.pageToolBar.presetTitle": "Papierformat von Seite {page}",

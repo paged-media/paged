@@ -39,7 +39,8 @@
 //   (globals.css, `.pg-document-row`): the shelf and the bar say them too.
 // · Proof ▾ lists Normal and the View menu's screen modes (its "proof"
 //   group: Proof view, Outline, Overprint and Pixel Preview), checked as
-//   the menu checks them; Normal is what none of them is.
+//   the menu checks them; Normal is what none of them is. An application
+//   (editor ADR 1265) has the ones its own menus name.
 // · State, history and views are groups with a divider between them. One
 //   that shows nothing is not drawn, nor its divider (globals.css).
 // · The document tabs (DocumentTabs.tsx, editor ADR 1250) show from the
@@ -61,6 +62,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
 import type { RouteChecked } from "../../registries/menu";
+import { commandsOfTable } from "../../profile/menu-table";
 import { entryApplicability, entryApplies } from "../../registries/types";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useRegistryView } from "../../state/live";
@@ -73,6 +75,7 @@ import { useScreenMode } from "../../state/screen-mode-context";
 import { setViewToggle, viewModeOf } from "../../state/view-toggles";
 import { useSelection } from "../../state/selection-context";
 import { useOptionalDocument } from "../../state/document-context";
+import { applicationOf } from "../../state/documents/document-kind";
 import {
   PAGE_SELECTION,
   pagesPhrase,
@@ -317,8 +320,11 @@ function ProofChooser() {
   const menus = useRegistryView(registries.menus);
   const commands = useRegistryView(registries.commands);
   const { screenMode } = useScreenMode();
+  const own = applicationOf(useEditorScope())?.menus;
+  const named = own && commandsOfTable(own);
   const items = proofRows(menus.list()).filter(
     (m) =>
+      (!named || named.includes(m.command!)) &&
       commands.get(m.command!) !== undefined &&
       commands.offered?.(m.command!) !== false,
   );
