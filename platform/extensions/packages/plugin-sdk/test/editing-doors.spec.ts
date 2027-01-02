@@ -453,6 +453,11 @@ describe("the headless harness fakes the editing doors", () => {
       });
       await live.load(minimalIdml());
       expect(live.documentContext()).toBeNull();
+      // selection.set is a click: the caret leaves the text, said once.
+      await live.host.selection.set([]);
+      await live.host.selection.set([]);
+      expect(live.host.text.selection()).toBeNull();
+      expect(seen).toBe(2);
     } finally {
       live.dispose();
     }
