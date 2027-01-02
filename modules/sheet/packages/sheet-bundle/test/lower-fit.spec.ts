@@ -53,7 +53,6 @@ import {
   openHost,
   settle,
   sheetHost,
-  withSceneChannel,
 } from "./perf/workload";
 
 if (process.env.REQUIRE_REAL_ENGINE === "1" && !ENGINE_BUILT) {
@@ -86,7 +85,7 @@ describe.skipIf(!ENGINE_BUILT)(
     beforeEach(async () => {
       h = await openHost();
       await h.load(blankPageIdml());
-      host = withSceneChannel(sheetHost(h)).host;
+      host = sheetHost(h);
     });
     afterEach(() => {
       s?.dispose();

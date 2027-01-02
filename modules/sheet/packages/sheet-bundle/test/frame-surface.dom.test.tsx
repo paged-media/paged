@@ -30,7 +30,7 @@ import { createElement } from "react";
 import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 
 import {
-  DEFAULT_HEADING_STYLE,
+  COL_HEADING_HEIGHT_PT,
   rowHeadingWidthPt,
   type GridScene,
 } from "../../sheet-host-model/src";
@@ -227,7 +227,7 @@ function props(over: Partial<FrameSurfaceProps> = {}): FrameSurfaceProps {
 }
 
 const hw = rowHeadingWidthPt(0);
-const hh = DEFAULT_HEADING_STYLE.colHeightPt;
+const hh = COL_HEADING_HEIGHT_PT;
 
 describe("sheet frame surface", () => {
   it("windows the grid to the content box minus the heading strips", () => {

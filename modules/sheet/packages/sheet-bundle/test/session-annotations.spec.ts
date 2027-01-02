@@ -20,7 +20,6 @@ import {
   blankPageIdml,
   openHost,
   sheetHost,
-  withSceneChannel,
 } from "./perf/workload";
 
 describe.skipIf(!ENGINE_BUILT)(
@@ -41,9 +40,7 @@ describe.skipIf(!ENGINE_BUILT)(
     });
 
     it("links, relinks and unlinks a range, one undo step each", async () => {
-      const session = createWorkbookSession(
-        withSceneChannel(sheetHost(h)).host,
-      );
+      const session = createWorkbookSession(sheetHost(h));
       s = session;
       await session.newWorkbook();
       session.editCell(0, 0, 0, "paged");
@@ -73,9 +70,7 @@ describe.skipIf(!ENGINE_BUILT)(
     });
 
     it("adds, edits and deletes a note, one undo step each", async () => {
-      const session = createWorkbookSession(
-        withSceneChannel(sheetHost(h)).host,
-      );
+      const session = createWorkbookSession(sheetHost(h));
       s = session;
       await session.newWorkbook();
       const notes = () =>

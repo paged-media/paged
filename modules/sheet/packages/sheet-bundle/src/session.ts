@@ -30,7 +30,6 @@ import type {
   PageId,
   ProviderRecordSet,
   DataTableInfo,
-  SceneLayerSurface,
 } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 import {
@@ -510,14 +509,8 @@ export function createWorkbookSession(
     return cellOfA1(binding.data.view.topLeft) ?? { row: 0, col: 0 };
   };
 
-  let sceneSurface: SceneLayerSurface | null = null;
   // Ctrl+X: the cut range, cleared when its paste lands (Excel moves it).
   let cutPending: GridSelection | null = null;
-  const sceneChannel = (): SceneLayerSurface | null => {
-    if (!host.supports("rendering.sceneLayer@1")) return null;
-    if (!sceneSurface) sceneSurface = host.contribute.sceneLayer();
-    return sceneSurface;
-  };
 
   // The grid's window, its last scene and the surface it is drawn on
   // (grid-viewport.ts). `compose` overlays what is not committed: the open
@@ -534,9 +527,6 @@ export function createWorkbookSession(
       return fillPreview ? { ...edited, fillPreview } : edited;
     },
     moved: (from, dx, dy) => worksheet.moved(from, dx, dy),
-    frame: () => lastFrameId,
-    layer: () => sceneChannel(),
-    layerFailed: (err) => host.log.error("showGridInFrame: submit failed", err),
   });
   /** Draw the grid as it is now (one draw per animation frame). */
   const submitInFrameGrid = () => grid.draw();
@@ -3555,7 +3545,6 @@ export function createWorkbookSession(
     linkedTable = null;
     seededExtent = null;
     snapshotBase = null;
-    if (inFrameActive && lastFrameId) void sceneSurface?.clear(lastFrameId);
     inFrameActive = false;
     cellEdit = null;
     drag = null;
@@ -3870,6 +3859,8 @@ export function createWorkbookSession(
       return ids;
     },
 
+    placedFrame: () => lastFrameId,
+
     async showGridInFrame(frameId?: string) {
       const target = frameId ?? lastFrameId;
       if (!target) {
@@ -3878,17 +3869,6 @@ export function createWorkbookSession(
       }
       const prevFrame = lastFrameId;
       lastFrameId = target; // the in-frame grid + hide now track this frame
-      const surface = sceneChannel();
-      if (
-        !surface &&
-        !grid.mounted &&
-        !host.supports("editContext.frameSurface@1")
-      ) {
-        host.log.warn(
-          "showGridInFrame: no scene channel (supports('rendering.sceneLayer@1') is false)",
-        );
-        return false;
-      }
       if (!state.engine || state.activeSheet === null) {
         host.log.warn("showGridInFrame: no workbook / sheet");
         return false;
@@ -4049,8 +4029,6 @@ export function createWorkbookSession(
     },
 
     attachFrameSurface(sink, cellArea) {
-      // A scene layer shown before the surface mounted would sit under it.
-      if (lastFrameId) void sceneSurface?.clear(lastFrameId);
       return grid.mount(sink, cellArea);
     },
 
@@ -4060,7 +4038,6 @@ export function createWorkbookSession(
       drag = null;
       fillPreview = null;
       inFrameActive = false;
-      if (lastFrameId) void sceneSurface?.clear(lastFrameId);
       // ADR 510 — leaving the frame moves its view to where the user
       // scrolled (a locked view snaps back), and the page shows it.
       let viewChanged = false;
@@ -6521,14 +6498,6 @@ export function createWorkbookSession(
         host.log.warn("dataset subscription dispose failed", err);
       }
       dataSourceSub = null;
-      // Disposing the scene-layer surface clears any in-frame grid it
-      // submitted (the surface tracks + clears on dispose).
-      try {
-        sceneSurface?.dispose();
-      } catch (err) {
-        host.log.warn("scene-layer surface dispose failed", err);
-      }
-      sceneSurface = null;
       try {
         state.engine?.dispose();
       } catch (err) {

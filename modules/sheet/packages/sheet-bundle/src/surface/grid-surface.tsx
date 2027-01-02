@@ -34,7 +34,7 @@ import { FieldTextarea } from "@paged-media/panel-kit";
 import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 
 import {
-  DEFAULT_HEADING_STYLE,
+  COL_HEADING_HEIGHT_PT,
   applyCompletion,
   colAt,
   completionTokenAt,
@@ -264,7 +264,7 @@ export function SheetFrameSurfaceView({
   // A heading's edge is as wide to the pointer at every zoom.
   const grab = standsAlone ? 4 / props.pxPerPt : undefined;
   const headW = onPixels(rowHeadingWidthPt(scene?.viewport.firstRow ?? 0));
-  const headH = onPixels(DEFAULT_HEADING_STYLE.colHeightPt);
+  const headH = onPixels(COL_HEADING_HEIGHT_PT);
 
   useEffect(() => {
     const area = { wPt: props.widthPt - headW, hPt: props.heightPt - headH };

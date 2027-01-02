@@ -42,7 +42,6 @@ import {
   openHost,
   settle,
   sheetHost,
-  withSceneChannel,
 } from "./perf/workload";
 
 interface Row {
@@ -65,7 +64,7 @@ describe.skipIf(!ENGINE_BUILT)(
     beforeEach(async () => {
       h = await openHost();
       await h.load(blankPageIdml());
-      host = withSceneChannel(sheetHost(h)).host;
+      host = sheetHost(h);
     });
     afterEach(() => {
       s?.dispose();

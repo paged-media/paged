@@ -2,6 +2,8 @@
 
 - **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `71f37d7`.
   Amended by [ADR 510](510-excel-inside-the-frame.md): the frame is a window onto the sheet.
+  Amended by [ADR 546](546-the-worksheet-of-an-application.md): the grid is a surface over the frame whose
+  cells the engine draws; there is no scene layer.
 - **Scope:** `sheet-lower`, `sheet-grid`, `packages/sheet-host-model` (`lower-to-table.ts`, `lower-to-mutations.ts`, `binding.ts`, `grid.ts`), `packages/sheet-bundle` (`lower.ts`, `activate.ts`, `session.ts`)
 
 ## Context

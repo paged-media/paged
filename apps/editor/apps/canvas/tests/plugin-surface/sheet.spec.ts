@@ -787,13 +787,14 @@ test.describe("plugin surface · paged.sheet", () => {
 
     const mark = log.length;
     await invoke(page, "media.paged.sheet.command.showGridInFrame");
-    await page.waitForTimeout(500);
+    const grid = page.getByTestId("sheet-frame-surface");
+    await expect(grid).toBeVisible({ timeout: 20_000 });
     expect(
       log.slice(mark).filter((l) => /showGridInFrame: no target frame/.test(l)),
       "with a lowered frame, showGridInFrame no longer refuses",
     ).toEqual([]);
     await invoke(page, "media.paged.sheet.command.hideGridInFrame");
-    await page.waitForTimeout(300);
+    await expect(grid).toHaveCount(0, { timeout: 20_000 });
 
     const styleMark = log.length;
     await invoke(page, "media.paged.sheet.command.styleFromCell");

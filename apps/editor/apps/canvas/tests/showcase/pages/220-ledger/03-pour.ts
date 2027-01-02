@@ -33,9 +33,9 @@
 // lowering resolve THEIR stories. Two read doors, one honest split.
 //
 // Also demonstrated, then put away: the in-frame grid session
-// (showGridInFrame / hideGridInFrame) — C-1 scene-layer state that
-// would not survive this chapter's checkpoint, shown and hidden so the
-// page records the distinction it opened the chapter with.
+// (showGridInFrame / hideGridInFrame), a surface over the frame that is
+// not document content, entered and left so the page records the
+// distinction it opened the chapter with.
 
 import { expect } from "@playwright/test";
 
@@ -52,7 +52,6 @@ import {
   clearSelection,
   partitionByPage,
   removeRefs,
-  settle,
 } from "../../plugin-support";
 import type { PageContext, PageReport } from "../../types";
 import {
@@ -176,24 +175,19 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   elements.push(...here.map((e) => e.id));
 
   // ── the grid session, shown and put away ─────────────────────────
-  // Scene-layer state by design: the checkpoint at this chapter's end
-  // would drop it, so the page shows it, records whether it painted,
-  // and hides it again. Demonstrated, not resident.
-  const beforeGrid = await doc.renderPage(p(98));
+  // A surface over the frame by design: nothing of it reaches the
+  // checkpoint at this chapter's end.
+  const grid = page.getByTestId("sheet-frame-surface");
   await doc.runCommand(`${SHEET_CMD}.showGridInFrame`);
-  const gridPainted = await settle(
-    page,
-    async () => !(await doc.renderPage(p(98))).equals(beforeGrid),
-    10_000,
-  );
+  await expect(grid, "the frame placed last is entered").toBeVisible({
+    timeout: 20_000,
+  });
   await doc.runCommand(`${SHEET_CMD}.hideGridInFrame`);
+  await expect(grid, "and left again").toHaveCount(0, { timeout: 20_000 });
   notes.push(
-    gridPainted
-      ? "showGridInFrame painted the live grid into the lowered frame " +
-          "(C-1 scene layer), and hideGridInFrame cleared it — demonstrated, " +
-          "not resident: session state never reaches the checkpoint"
-      : "showGridInFrame produced no visible paint within 10 s on this lane " +
-          "— recorded, not claimed; hideGridInFrame was still issued",
+    "showGridInFrame entered the lowered frame and hideGridInFrame left it: " +
+      "demonstrated, not resident, for session state never reaches the " +
+      "checkpoint",
   );
 
   const caption = await proseFrame(

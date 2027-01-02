@@ -47,7 +47,6 @@ import {
   refusingTables,
   settle,
   sheetHost,
-  withSceneChannel,
 } from "./perf/workload";
 
 if (process.env.REQUIRE_REAL_ENGINE === "1" && !ENGINE_BUILT) {
@@ -85,7 +84,7 @@ describe.skipIf(!ENGINE_BUILT)("one-call placement [sheet.lower.page]", () => {
   beforeEach(async () => {
     h = await openHost();
     await h.load(blankPageIdml());
-    raw = withSceneChannel(sheetHost(h)).host;
+    raw = sheetHost(h);
   });
   afterEach(() => {
     for (const x of sessions.splice(0)) x.dispose();

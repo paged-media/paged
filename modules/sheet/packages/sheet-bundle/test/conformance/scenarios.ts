@@ -50,6 +50,7 @@ import { t } from "@paged-media/strings";
 import { NOTICES } from "../../src/messages";
 import { authorWorkbook, exportedTableCells } from "../perf/workload";
 import { P, value, type SheetEnv } from "./env";
+import { shownGrid } from "../shown-grid";
 
 export const C = "media.paged.sheet.command";
 export const PANEL = {
@@ -332,31 +333,23 @@ export async function showGridInFrame(env: SheetEnv): Promise<void> {
   // Nothing placed yet: the verb names what is missing.
   await run(env, "showGridInFrame");
   expect(warned(env, "no target frame")).toBe(true);
-  expect(env.scene).toEqual([]);
+  expect(env.contexts).toEqual([]);
   await openBook(env);
   const frame = await placeBook(env);
   if (!frame) return;
+  // The frame placed last is entered, and entered it shows its cells.
   await run(env, "showGridInFrame");
-  const submit = env.scene.find((s) => s.op === "submit");
-  expect(submit?.elementId).toBe(frame);
-  expect(submit?.texts).toEqual(
+  expect(env.contexts).toEqual([frame]);
+  const grid = shownGrid(env.session);
+  expect(await env.session.showGridInFrame(frame)).toBe(true);
+  expect(grid.texts()).toEqual(
     expect.arrayContaining(["Apples", "Pears", "12", "7"]),
   );
 }
 
 export async function hideGridInFrame(env: SheetEnv): Promise<void> {
-  await openBook(env);
-  const frame = await placeBook(env);
-  // Hiding with nothing shown is harmless.
   await run(env, "hideGridInFrame");
-  if (!frame) {
-    expect(env.scene.filter((s) => s.op === "submit")).toEqual([]);
-    return;
-  }
-  await run(env, "showGridInFrame");
-  expect(env.scene.at(-1)?.op).toBe("submit");
-  await run(env, "hideGridInFrame");
-  expect(env.scene.at(-1)).toMatchObject({ op: "clear", elementId: frame });
+  expect(env.contexts).toEqual([null]);
 }
 
 export async function sortRange(env: SheetEnv): Promise<void> {

@@ -20,7 +20,6 @@ import {
   blankPageIdml,
   openHost,
   sheetHost,
-  withSceneChannel,
 } from "./perf/workload";
 
 const fill = {
@@ -49,9 +48,7 @@ describe.skipIf(!ENGINE_BUILT)(
     });
 
     it("adds, reorders, stops and deletes rules, one undo step each", async () => {
-      const session = createWorkbookSession(
-        withSceneChannel(sheetHost(h)).host,
-      );
+      const session = createWorkbookSession(sheetHost(h));
       s = session;
       await session.newWorkbook();
       for (let r = 0; r < 5; r++) session.editCell(0, r, 0, String(r * 10));
