@@ -37,6 +37,7 @@
 //  4. THE ENGINE'S REFUSAL is reported in words.
 
 import {
+  TEXT_TURNS,
   heldTypingStyle,
   scopeOf,
   type CommandContribution,
@@ -64,7 +65,6 @@ import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { readTexts, storyRangeIn } from "../document/story-range";
-import { TEXT_TURNS } from "../ui/text-editing/text-turns";
 import { rawClient } from "../ui/typing-coalescer";
 
 const M = defineMessages("app.textFormatCommands", {

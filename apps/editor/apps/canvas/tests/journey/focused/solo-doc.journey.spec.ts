@@ -222,6 +222,10 @@ test.describe("journey · a Word document of its own", () => {
     expect(await letter.objects()).toBe(0);
     await letter.type(" more");
     await letter.reads("One line more");
+    // What is typed right after a click goes where it was clicked.
+    await letter.click(20, 80);
+    await letter.type("My ");
+    await letter.reads("My One line more");
 
     // A drag selects, in the margin too, and draws nothing.
     const from = await letter.at(20, 80);
@@ -231,10 +235,12 @@ test.describe("journey · a Word document of its own", () => {
     await page.mouse.move((from.x + to.x) / 2, from.y);
     await page.mouse.move(to.x, to.y);
     await page.mouse.up();
-    await letter.caretAt(0, 13);
+    await page.keyboard.press("End");
+    await letter.caretAt(16);
+    await page.keyboard.press("Shift+Home");
+    await letter.caretAt(0, 16);
     expect(await letter.objects()).toBe(0);
     await page.keyboard.press("End");
-    await letter.caretAt(13);
 
     // A double-click above the text writes in the header; Escape comes back.
     await letter.doubleClick(200, 45);
@@ -247,8 +253,8 @@ test.describe("journey · a Word document of its own", () => {
       .poll(async () => (await letter.paragraphs(header))[0]?.text)
       .toBe("Letterhead");
     await page.keyboard.press("Escape");
-    await letter.caretAt(13);
-    await letter.reads("One line more");
+    await letter.caretAt(16);
+    await letter.reads("My One line more");
 
     // And it is in the file.
     await pickNext(page, "Head.docx");

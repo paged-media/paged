@@ -71,6 +71,7 @@ import {
 } from "@paged-media/strings";
 
 import {
+  TEXT_TURNS,
   heldTypingStyle,
   scopeOf,
   type PagedEditor,
@@ -78,7 +79,6 @@ import {
 } from "@paged-media/shell";
 
 import { holdForNext } from "../commands/text-format-commands";
-import { TEXT_TURNS } from "../ui/text-editing/text-turns";
 import { rawClient } from "../ui/typing-coalescer";
 import { editorPublication } from "../contract/sign-off-state";
 import { createHostConsole, journal } from "../document/journal-sink";

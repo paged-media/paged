@@ -257,6 +257,10 @@ at a quick typist's speed the wrong word was bold, or none.
 - **`host.text.inTurn(task)`** does `task` after the keys pressed before the call and before those
   pressed after it. The editor's own text commands use the same order (editor ADR 1262, decision 7).
   A task asks nobody anything and takes no second turn: typing waits for it.
+- A task that waits five seconds for anything but the document is let go: typing goes on, the log
+  says so, and the host the task was given refuses what it still asks. The time a slow document
+  takes to answer that host does not count.
+- A task whose document is no longer on screen at its turn is not run. Both answer undefined.
 - Probe `supports("text.inTurn@1")`; without it the task runs at once.
 - Between words `host.text.format` holds its values for the text typed next and `properties` reads
   them back, where the host can hold them (plugin-sdk and plugin-api 0.74.3-canary.240).

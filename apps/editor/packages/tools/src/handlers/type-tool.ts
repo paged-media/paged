@@ -52,6 +52,7 @@ import {
   pressHit,
   textIsDocument,
   textPlaceOf,
+  TEXT_TURNS,
   type CanvasPointerEvent,
   type GestureHandler,
   type PagedEditor,
@@ -134,37 +135,38 @@ export function createTypeHandler(): GestureHandler {
    *  selection that stays. */
   let anchor: TextPlace | null = null;
   /** One hit test at a time while a text range is dragged; the latest
-   *  pointer waits for it. */
-  let rangeBusy = false;
+   *  pointer waits for it. `ranging` is there while one is under way. */
+  let ranging: Promise<void> | null = null;
   let rangePending: CanvasPointerEvent | null = null;
 
-  /** Extend the text range to the offset under `e` (the same story, or the
-   *  same cell). */
-  const extendRange = (e: CanvasPointerEvent): void => {
-    if (!paged || !anchor || !e.pageId || !e.pagePoint) return;
-    if (rangeBusy) {
-      rangePending = e;
-      return;
-    }
-    rangeBusy = true;
-    const from = anchor;
-    const editor = paged;
-    void pressHit(editor.client, editor.scope, e.pageId, e.pagePoint, "text")
-      .then((hit) => {
-        if (anchor !== from || !hit) return;
-        const to = textPlaceOf(hit);
-        if (!to || !sameStream(from, to)) return;
-        editor.contentSelection.setContentSelection(
+  const followRange = async (): Promise<void> => {
+    while (rangePending && paged) {
+      const { pageId, pagePoint } = rangePending;
+      const { client, scope, contentSelection } = paged;
+      const from = anchor;
+      rangePending = null;
+      if (!from || !pageId || !pagePoint) continue;
+      const hit = await pressHit(
+        client,
+        scope,
+        pageId,
+        pagePoint,
+        "text",
+      ).catch(() => null);
+      const to = anchor === from && hit ? textPlaceOf(hit) : null;
+      if (to && sameStream(from, to))
+        contentSelection.setContentSelection(
           selectionFrom(from, from.offset, to.offset),
         );
-      })
-      .catch(() => {})
-      .then(() => {
-        rangeBusy = false;
-        const next = rangePending;
-        rangePending = null;
-        if (next) extendRange(next);
-      });
+    }
+    ranging = null;
+  };
+
+  /** Extend the text range to the offset under `e` (the same story, or the
+   *  same cell); resolves when it is there. */
+  const extendRange = (e: CanvasPointerEvent): Promise<void> => {
+    rangePending = e;
+    return (ranging ??= Promise.resolve().then(followRange));
   };
 
   const reset = () => {
@@ -174,6 +176,33 @@ export function createTypeHandler(): GestureHandler {
     overExistingText = false;
     anchor = null;
     rangePending = null;
+  };
+
+  const release = async (
+    editor: PagedEditor,
+    asked: Promise<boolean>,
+    e: CanvasPointerEvent,
+  ): Promise<void> => {
+    const mine = turn;
+    const [over, sample] = await Promise.all([asked, press.up(e)]);
+    if (over) {
+      // The next press is already down, or the tool was put away.
+      if (turn !== mine) return;
+      // A click is the caret's (the canvas's own path); a drag over text
+      // ends where it was let go.
+      onText = null;
+      overExistingText = false;
+      if (e.maxDelta > CLICK_DRAG_THRESHOLD_PX) await extendRange(e);
+      else anchor = null;
+      return;
+    }
+    if (turn === mine) onText = null;
+    // Null for a click: the caret's, never a frame.
+    if (!sample || textIsDocument(editor.scope)) return;
+    const bounds = drawnBox(sample, null);
+    const [width, height] = sizeOf(bounds);
+    if (height < MIN_TEXT_FRAME_PT || width < MIN_TEXT_FRAME_PT) return;
+    await createAndEnter(editor, sample.pageId, bounds);
   };
 
   return {
@@ -226,35 +255,15 @@ export function createTypeHandler(): GestureHandler {
     },
     onPointerMove(e: CanvasPointerEvent) {
       if (overExistingText) {
-        if (onText && e.maxDelta > CLICK_DRAG_THRESHOLD_PX) extendRange(e);
+        if (onText && e.maxDelta > CLICK_DRAG_THRESHOLD_PX) void extendRange(e);
       } else if (!paged || !textIsDocument(paged.scope)) press.move(e);
     },
-    async onPointerUp(e: CanvasPointerEvent) {
-      const editor = paged;
-      const asked = onText;
-      if (!editor || !asked) return;
-      const mine = turn;
-      const [over, sample] = await Promise.all([asked, press.up(e)]);
-      if (over) {
-        // The next press is already down, or the tool was put away.
-        if (turn !== mine) return;
-        // A click is the caret's (the canvas's own path); a drag over text
-        // ends where it was let go.
-        if (e.maxDelta > CLICK_DRAG_THRESHOLD_PX) {
-          rangePending = null;
-          extendRange(e);
-        } else anchor = null;
-        onText = null;
-        overExistingText = false;
-        return;
-      }
-      if (turn === mine) onText = null;
-      // Null for a click: the caret's, never a frame.
-      if (!sample || textIsDocument(editor.scope)) return;
-      const bounds = drawnBox(sample, null);
-      const [width, height] = sizeOf(bounds);
-      if (height < MIN_TEXT_FRAME_PT || width < MIN_TEXT_FRAME_PT) return;
-      await createAndEnter(editor, sample.pageId, bounds);
+    onPointerUp(e: CanvasPointerEvent) {
+      if (!paged || !onText) return;
+      const done = release(paged, onText, e);
+      // A key pressed now is for what the release selects or makes.
+      void paged.scope.get(TEXT_TURNS).take(() => done);
+      return done;
     },
     onKey(e: KeyboardEvent) {
       if (e.key === "Escape") reset();

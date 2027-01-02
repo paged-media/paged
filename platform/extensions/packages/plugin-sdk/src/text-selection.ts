@@ -59,8 +59,9 @@ export interface TextCaretBackend {
 export interface TextSelectionBackend {
   read(): TextSelection | null;
   subscribe(listener: () => void): () => void;
-  /** Do `task` in turn with what is typed (`host.text.inTurn`). */
-  inTurn?<T>(task: () => Promise<T>): Promise<T>;
+  /** Do `task` in turn with what is typed (`host.text.inTurn`); undefined
+   *  when it is no longer wanted by then. */
+  inTurn?<T>(task: () => Promise<T>): Promise<T | undefined>;
   /** The formatting the caret holds for the text typed next, which
    *  `host.text.properties` reads before the document's. */
   held?(): readonly Pick<TextPropertyWrite, "path" | "value">[];
